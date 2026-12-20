@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WAT Toolkit · Record layouts</title>
+  <style>
+    * {box-sizing: border-box}
+    body {background: #f4f6f4; margin: 0; color: #102c32; font: 15px/1.5 system-ui,sans-serif}
+    main {max-width: 1120px; margin: 4vh auto; padding: 0 20px}
+    header, nav, .row {display: flex; justify-content: space-between; align-items: center; gap: 14px}
+    header {font: bold 13px monospace; letter-spacing: .1em; color: #116557}
+    header b {background: #116557; color: white; padding: 5px 7px; border-radius: 4px}
+    a {color: inherit; letter-spacing: normal; text-underline-offset: 4px; cursor: pointer}
+    h1 {font-size: clamp(30px, 5vw, 40px); letter-spacing: -.045em; margin: 20px 0 0}
+    p {margin: 3px 0 18px; color: #51646a}
+    h2 {font-size: 17px; margin: 22px 0 10px; letter-spacing: -.02em}
+    #editor, #checks {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px}
+    section, #checks > div {border: 1px solid #cfdbd7; border-radius: 12px; background: white; overflow: hidden}
+    .row {min-height: 54px; padding: 10px 16px; font-weight: 600}
+    button {font: 600 13px system-ui; cursor: pointer; border: 0; border-radius: 5px;
+      padding: 7px 10px; color: #4b666b; background: transparent}
+    button:hover {background: #edf4f1}
+    button[aria-pressed=true] {background: #d7eee6; color: #075646}
+    button:focus-visible, a:focus-visible {outline: 2px solid #14816f}
+    textarea, pre {display: block; margin: 0; padding: 16px; width: 100%; height: clamp(350px,52vh,520px);
+      font: 14px/1.55 ui-monospace,Consolas,monospace; tab-size: 2; overflow: auto; white-space: pre}
+    textarea {color: #193a41; background: #fbfdfc; border: solid #dee7e4; border-width: 1px 0; resize: none}
+    textarea:focus {outline: 2px solid #168571; outline-offset: -2px}
+    pre {color: #c3f2e3; background: #0c222b}
+    .formats {justify-content: flex-start; flex-wrap: wrap; gap: 2px; padding-inline: 9px}
+    .foot {min-height: 42px; color: #50646b; font-size: 13px}
+    #download {color: #116557}
+    #download:not([href]) {display: none}
+    #checks {grid-template-columns: repeat(3,minmax(0,1fr))}
+    #checks > div {display: grid; grid-template-columns: 1fr auto; padding: 14px 16px; font-weight: 600}
+    #checks b {font: bold 13px monospace; align-self: center}
+    #checks small {grid-column: 1/-1; color: #51646a; font-size: 14px; font-weight: 400; overflow-wrap: anywhere}
+    .pass b, #status.pass {color: #007354}
+    .fail b, #status.fail {color: #ad3014}
+    .skip b {color: #8e5508}
+    @media (max-width: 760px) {
+      #editor, #checks {grid-template-columns: minmax(0,1fr)}
+      main {padding: 0 12px}
+      header {flex-wrap: wrap}
+      textarea, pre {height: 315px; font-size: 13px}
+      button {padding: 6px 7px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span><b>WAT</b> TOOLKIT / LAYOUTS</span>
+      <nav><a href="../../index.html">Entity test</a><a href="../macros/">Macro expansion</a><a href="../reload/">Hot reload</a></nav>
+    </header>
+    <h1>Record layouts</h1>
+    <p>Edit the schema to preview generated code. Use f32, i32, u32 or their two-, three- and four-lane vectors.</p>
+    <div id="editor">
+      <section>
+        <div class="row"><label for="source">Storage schema</label><button id="reset">Reset sample</button></div>
+        <textarea id="source" disabled spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+        <div class="row foot"><span id="status" role="status">Loading generator…</span></div>
+      </section>
+      <section>
+        <div class="row formats" role="group" aria-label="Output format">
+          <button data-mode="js" aria-pressed="true">JavaScript</button>
+          <button data-mode="wgsl" aria-pressed="false">WGSL</button>
+          <button data-mode="wat" aria-pressed="false">WAT</button>
+          <button data-mode="stores" aria-pressed="false">Stores</button>
+          <button data-mode="state" aria-pressed="false">State</button>
+        </div>
+        <pre id="output" tabindex="0" aria-label="Generated code"></pre>
+        <div class="row foot"><span id="size"></span><a id="download">Download</a></div>
+      </section>
+    </div>
+    <h2>Sample checks</h2>
+    <div id="checks" role="status">
+      <div id="generator">Generator<b>Waiting</b><small></small></div>
+      <div id="cpu">Wasm setters<b>Waiting</b><small></small></div>
+      <div id="gpu">WebGPU readback<b>Waiting</b><small></small></div>
+    </div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

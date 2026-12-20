@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WAT Toolkit · Entity layout test</title>
+  <style>
+    * {box-sizing: border-box}
+    body {margin: 0; background: #f3f6f4; color: #162f34; font: 16px/1.5 system-ui,sans-serif}
+    main {max-width: 740px; margin: 7vh auto; padding: 0 20px}
+    header {font: bold 13px monospace; letter-spacing: .12em; color: #186359}
+    h1 {margin: .35em 0; font-size: clamp(27px,5vw,38px); letter-spacing: -.035em}
+    #summary {font-weight: 600; margin: 0 0 1.5rem}
+    section {background: #fff; border: 1px solid #d5e1df; border-radius: 12px; padding: 0 18px}
+    article {display: grid; grid-template-columns: 1fr auto; gap: 5px; padding: 16px 0}
+    article + article {border-top: 1px solid #dce5e3}
+    article span {font: bold 13px monospace; color: #53646a; align-self: center}
+    p {grid-column: 1/-1; color: #475d61; margin: 0; font-size: .95rem; overflow-wrap: anywhere}
+    footer {margin-top: 1rem; font: 14px/1.6 monospace; color: #44585b}
+    [data-status=pass] #summary, .pass {color: #006854}
+    [data-status=fail] #summary, .fail {color: #a22c23}
+    [data-status=cpu-only] #summary, .skip {color: #8a4d02}
+  </style>
+</head>
+<body>
+  <main>
+    <header>WAT TOOLKIT / LAYOUT TEST</header>
+    <h1>Entity buffer check</h1>
+    <div id="summary" role="status">Checking two records…</div>
+    <section aria-label="Test results">
+      <article id="build"><b>Browser and build tool</b><span>Waiting</span><p></p></article>
+      <article id="layout"><b>Generated offsets</b><span>Waiting</span><p></p></article>
+      <article id="cpu"><b>WebAssembly → JavaScript</b><span>Waiting</span><p></p></article>
+      <article id="gpu"><b>WebGPU → readback</b><span>Waiting</span><p></p></article>
+    </section>
+    <footer>2 entities × 32 bytes · 16-byte alignment · 16 words</footer>
+  </main>
+  <script type="module" src="./test.js"></script>
+</body>
+</html>

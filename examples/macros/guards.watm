@@ -1,0 +1,14 @@
+;; Both scopes name a local block @.skip. The outer label travels as an
+;; argument so the inner block cannot capture the negative-value branch.
+%macro guard value outer
+(block @.skip
+  (br_if @.skip (i32.ge_s (local.get @value) (i32.const 0)))
+  (br @outer))
+%end
+
+%macro add_nonnegative sum value expression
+(block @.skip
+  (local.set @value @expression)
+  %use guard @value @.skip
+  (local.set @sum (i32.add (local.get @sum) (local.get @value))))
+%end

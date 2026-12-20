@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WAT Toolkit · ECS</title>
+  <style>
+    * {box-sizing: border-box}
+    body {margin: 0; background: #f4f6f4; color: #102c32; font: 15px/1.5 system-ui,sans-serif}
+    main {max-width: 980px; margin: 4vh auto; padding: 0 20px}
+    header, .row, figcaption {display: flex; align-items: center; justify-content: space-between; gap: 12px}
+    header {font: bold 13px monospace; letter-spacing: .1em; color: #116557}
+    header b {background: #116557; color: white; padding: 5px 7px; border-radius: 4px}
+    a {color: inherit; letter-spacing: normal; font-weight: normal; text-underline-offset: 4px}
+    h1, h2, p, figure, dl, dd {margin: 0}
+    h1 {font-size: clamp(26px,5vw,40px); letter-spacing: -.045em}
+    h2 {font-size: 19px; letter-spacing: -.02em}
+    .title {margin: 20px 0 16px; flex-wrap: wrap}
+    #summary {font-weight: 600}
+    .panel, section {border-radius: 14px; background: white; border: 1px solid #d6e0dc}
+    .panel {overflow: hidden}
+    .stage {background: #09181f; color: white; position: relative}
+    canvas {width: 100%; height: clamp(215px,27vw,295px); display: block}
+    figcaption {position: absolute; top: 0; width: 100%; padding: 16px 22px; font-weight: 600}
+    figcaption small {font: 13px monospace; opacity: .8}
+    button {font: 600 13px system-ui; cursor: pointer; border-radius: 7px; padding: 7px 13px;
+      border: 1px solid #b8cfc8; background: #f1f7f4; color: #116557}
+    button:hover {background: #dfefea}
+    button:disabled {cursor: default; opacity: .55}
+    #toggle {color: white; background: #17323b; border-color: #52696f}
+    #toggle:hover {background: #224850}
+    dl {display: grid; grid-template-columns: repeat(4,1fr); padding: 16px 22px; gap: 14px}
+    dt, p, footer, th {font-weight: 400; color: #51646a; font-size: 14px}
+    dd {font: 600 17px/1.7 monospace}
+    .results {display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0}
+    section {padding: 18px 22px}
+    section > .row:first-child {min-height: 34px; margin-bottom: 10px}
+    table {width: 100%; border-collapse: collapse; text-align: left}
+    th, td, .check {padding: 9px 0; border-bottom: 1px solid #e2eae7}
+    td:not(:first-child), th:not(:first-child) {text-align: right; font-family: monospace}
+    .check span {font: bold 13px monospace}
+    .pass {color: #007354}
+    .fail {color: #ad3014}
+    .skip {color: #8e5508}
+    p {margin-top: 12px; overflow-wrap: anywhere}
+    footer {text-align: center}
+    [hidden] {display: none}
+    @media (max-width: 700px) {
+      .results {grid-template-columns: 1fr}
+      dl {grid-template-columns: 1fr 1fr}
+      .title {gap: 3px}
+      figcaption small {display: block}
+      main {padding: 0 12px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><span><b>WAT</b> TOOLKIT / ECS</span><a href="../../index.html">Layout test ↗</a></header>
+    <div class="row title">
+      <h1>Entity simulation</h1>
+      <div role="status" id="summary">Checking the build…</div>
+    </div>
+    <div class="panel">
+      <figure class="stage" hidden>
+        <canvas width="1880" height="590" aria-label="Two streams of moving WebGPU particles"></canvas>
+        <figcaption>
+          <span>10,000 entities &nbsp; <small>1/60 s per tick</small></span>
+          <button id="toggle" disabled>Pause</button>
+        </figcaption>
+      </figure>
+      <dl>
+        <div><dt>Wasm memory</dt><dd id="memory">—</dd></div>
+        <div><dt>Packed per tick</dt><dd id="packed">—</dd></div>
+        <div><dt>JS → Wasm per tick</dt><dd>1 call</dd></div>
+        <div><dt>GPU upload per frame</dt><dd id="upload">—</dd></div>
+      </dl>
+    </div>
+    <div class="results">
+      <section>
+        <div class="row"><h2>CPU benchmark</h2><button id="run" disabled>Run again</button></div>
+        <table>
+          <thead><tr><th>Operation</th><th>p50 (µs)</th><th>p95 (µs)</th></tr></thead>
+          <tbody>
+            <tr id="update"><td>Update</td><td>—</td><td>—</td></tr>
+            <tr id="pack"><td>Pack</td><td>—</td><td>—</td></tr>
+            <tr id="twoPass"><td>Two-pass tick</td><td>—</td><td>—</td></tr>
+            <tr id="fused"><td>Fused tick</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+        <p id="method">Waiting for CPU checks…</p>
+      </section>
+      <section>
+        <div class="row"><h2>Acceptance checks</h2></div>
+        <div class="row check" id="cpu">ECS contract<span>Waiting</span></div>
+        <div class="row check" id="repeat">Seeded replay<span>Waiting</span></div>
+        <div class="row check" id="parity">Fused vs. two-pass bytes<span>Waiting</span></div>
+        <div class="row check" id="ids">High-bit handles<span>Waiting</span></div>
+        <div class="row check" id="gpu">WebGPU readback<span>Waiting</span></div>
+        <p id="detail"></p>
+      </section>
+    </div>
+    <footer id="system"></footer>
+  </main>
+  <script type="module">
+    import('./main.js').catch(error => {
+      document.body.dataset.status = 'fail';
+      const summary = document.querySelector('#summary');
+      summary.className = 'fail';
+      summary.textContent = 'Load failed. Run make check-ecs and serve the project root in a secure browser context. ' + error.message;
+    });
+  </script>
+</body>
+</html>

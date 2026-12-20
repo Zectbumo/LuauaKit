@@ -1,0 +1,3 @@
+;; Test fixture with an incompatible semantic contract.
+%string API "counter/2"
+%const DELTA 5

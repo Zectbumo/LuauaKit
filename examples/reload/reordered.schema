@@ -1,0 +1,2 @@
+// Same byte size, different meaning at both offsets.
+struct Counter { total: u32, ticks: u32 }

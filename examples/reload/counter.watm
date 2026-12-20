@@ -1,0 +1,30 @@
+(import "env" "memory" (memory 1 1))
+(@custom "wattoolkit.abi" @API)
+
+;; The host supplies the record base. Field offsets come from emit state.
+%macro address offset
+(i32.add (local.get $base) (i32.const @offset))
+%end
+
+;; The host calls this once, only on a fresh allocation.
+(func (export "initialize") (param $base i32)
+  (i32.store
+    %use address @Counter_ticks
+    (i32.const 0))
+  (i32.store
+    %use address @Counter_total
+    (i32.const 100)))
+
+;; A scratch word reports the last increment. Each call overwrites it.
+(func (export "step") (param $base i32) (param $scratch i32) (result i32)
+  (local $ticks i32) (local $total i32)
+  (local.set $ticks
+    %use address @Counter_ticks
+  )
+  (local.set $total
+    %use address @Counter_total
+  )
+  (i32.store (local.get $scratch) (i32.const @DELTA))
+  (i32.store (local.get $ticks) (i32.add (i32.load (local.get $ticks)) (i32.const 1)))
+  (i32.store (local.get $total) (i32.add (i32.load (local.get $total)) (i32.const @DELTA)))
+  (i32.load (local.get $total)))

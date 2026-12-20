@@ -1,0 +1,2 @@
+%string API "counter/1"
+%const DELTA 1

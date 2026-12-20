@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WAT Toolkit · Hot reload</title>
+  <style>
+    * {box-sizing: border-box}
+    body {margin: 0; background: #f4f6f4; color: #102c32; font: 15px/1.5 system-ui,sans-serif}
+    main {max-width: 880px; margin: 5vh auto; padding: 0 20px}
+    header, nav, fieldset {display: flex; gap: 12px; align-items: center; flex-wrap: wrap}
+    header {justify-content: space-between; font: bold 13px monospace; letter-spacing: .1em; color: #116557}
+    header b {background: #116557; color: white; padding: 5px 7px; border-radius: 4px}
+    a {color: inherit; letter-spacing: normal; text-underline-offset: 4px}
+    h1 {font-size: clamp(30px,5vw,40px); letter-spacing: -.045em; margin: 26px 0 0}
+    h2 {font-size: 17px; margin: 24px 0 10px}
+    p {margin: 3px 0 18px; color: #51646a}
+    dl {display: grid; grid-template-columns: repeat(4,1fr); background: #0c222b; border-radius: 12px;
+      color: #add9d0; margin: 0; padding: 24px; gap: 16px}
+    dt {font-size: 14px}
+    dd {margin: 5px 0 0; color: white; font: 600 clamp(21px,3vw,32px) monospace}
+    #total, #delta {color: #80edc5}
+    fieldset {padding: 0; border: 0; margin: 16px 0; gap: 8px}
+    button {border-radius: 7px; font: 600 14px system-ui; padding: 10px 16px; cursor: pointer;
+      color: white; background: #116557; border: 1px solid #116557}
+    button:nth-child(n+3) {color: #374f55; background: white; border-color: #b4c9c2}
+    button:hover {filter: brightness(.9)}
+    button:disabled {opacity: .6; cursor: wait}
+    ol, #checks {border-radius: 12px; border: 1px solid #cfdbd7; background: white}
+    ol {list-style: none; margin: 0; padding: 0 16px}
+    li {display: grid; grid-template-columns: 105px 1fr; gap: 8px; padding: 12px 0}
+    li + li {border-top: 1px solid #e2ebe7}
+    li b {color: #116557}
+    #checks {padding: 13px 16px; font-size: 14px}
+    [data-status=pass] #checks {background: #d7eee6; color: #075646}
+    [data-status=fail] #checks {background: #ffe4d7; color: #9d310c}
+    @media (max-width: 620px) {
+      dl {grid-template-columns: 1fr 1fr; padding: 16px}
+      li {display: block}
+      li b {display: block}
+      button {flex: 1 0 45%; padding: 10px 5px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span><b>WAT</b> TOOLKIT / HOT RELOAD</span>
+      <nav><a href="../layouts/">Record layouts</a><a href="../macros/">Macro expansion</a></nav>
+    </header>
+    <h1>Hot reload</h1>
+    <p>One host memory holds the counter. Switch builds while it runs five updates per second.</p>
+    <dl>
+      <div><dt>Active build</dt><dd id="active">—</dd></div>
+      <div><dt>Ticks</dt><dd id="ticks">—</dd></div>
+      <div><dt>Total</dt><dd id="total">—</dd></div>
+      <div><dt>Last change</dt><dd id="delta">—</dd></div>
+    </dl>
+    <fieldset id="controls" aria-label="Reload a build" disabled>
+      <button value="v1">Load v1</button>
+      <button value="v2">Load v2</button>
+      <button value="reordered">Try incompatible layout</button>
+      <button value="broken">Try broken build</button>
+    </fieldset>
+    <p>Load v2 to change the increment from 1 to 5. Try either failure, then load v1 to resume adding 1.</p>
+    <h2>Reload history</h2>
+    <ol id="events" aria-live="polite"></ol>
+    <h2>Automated checks</h2>
+    <div id="checks" role="status">Testing on separate memory…</div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

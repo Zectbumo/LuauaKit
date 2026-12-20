@@ -1,0 +1,47 @@
+# Private configuration and credentials
+.env
+.env.*
+*.local
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.kdbx
+*.ppk
+id_rsa
+id_ed25519
+.netrc
+.npmrc
+
+# Local tooling and logs
+.vscode/
+.idea/
+.DS_Store
+*.log
+
+# Build products
+/generator.c
+/generator.h
+/emit
+/entity.wat
+/entity.js
+/entity.wgsl
+/macro-gen.c
+/macro-gen.h
+/watpp
+/examples/macros/sum.expanded.wat
+/examples/macros/sum.map
+/examples/reload/state.js
+/examples/reload/state.watm
+/examples/reload/reordered.watm
+/examples/ecs/*.expanded.wat
+/examples/ecs/*.map
+*.wasm
+/examples/ecs/stores.wat
+/examples/layouts/records.wat
+/examples/layouts/records.js
+/examples/layouts/records.wgsl
+/examples/layouts/records.stores
+/examples/layouts/records.state
+*.tmp

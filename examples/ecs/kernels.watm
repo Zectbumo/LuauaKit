@@ -1,0 +1,108 @@
+;; The two reference passes visit different components in the same slot order.
+%const MOVING 3
+%const HEALTH 4
+%const COMPLETE 7
+%string BASELINE "tick_two_pass"
+%string FUSED "tick_fused"
+
+%macro scan bits action stop
+(loop @.each
+  (if (i32.ge_u (local.get $i) (global.get $used)) (then @stop))
+  (if (call $matches (local.get $i) (i32.const @bits))
+    (then
+      %use @action
+    ))
+  (local.set $i (i32.add (local.get $i) (i32.const 1)))
+  (br @.each))
+%end
+
+%macro advance_axis pos vel
+(call $advance (call @pos (local.get $i)) (call @vel (local.get $i)) (local.get $dt))
+%end
+
+%macro move_slot
+%use advance_axis $px $vx
+%use advance_axis $py $vy
+%use advance_axis $pz $vz
+%end
+
+(func $update (export "update") (param $dt f32) (local $i i32)
+  %use scan @MOVING move_slot return
+)
+
+;; Both packing paths use the generated stores and stride.
+%macro finish_record
+(call $store_id (local.get $dst) (call $handle (local.get $i)))
+(local.set $dst (i32.add (local.get $dst) (global.get $entity_stride)))
+(local.set $count (i32.add (local.get $count) (i32.const 1)))
+%end
+
+%macro store_vector store x y z
+(call @store (local.get $dst)
+  (f32.load (call @x (local.get $i)))
+  (f32.load (call @y (local.get $i)))
+  (f32.load (call @z (local.get $i))))
+%end
+
+%macro pack_slot
+%use store_vector $store_position $px $py $pz
+(call $store_health (local.get $dst) (f32.load (call $hp (local.get $i))))
+%use store_vector $store_velocity $vx $vy $vz
+%use finish_record
+%end
+
+(func $pack (export "pack") (result i32)
+  (local $i i32) (local $dst i32) (local $count i32)
+  (local.set $dst (global.get $output))
+  %use scan @COMPLETE pack_slot (return (local.get $count))
+  unreachable)
+
+;; Keep the original one-call baseline for paired measurements.
+(func $two_pass (export @BASELINE) (param $dt f32) (result i32)
+  (call $update (local.get $dt))
+  (call $pack))
+
+;; Keep each updated coordinate available to the generated stores.
+(func $step (param $p i32) (param $v f32) (param $dt f32) (result f32)
+  (local $value f32)
+  (f32.store (local.get $p) (local.tee $value
+    (f32.add (f32.load (local.get $p)) (f32.mul (local.get $v) (local.get $dt)))))
+  (local.get $value))
+
+%macro load_velocity dst plane
+(local.set @dst (f32.load (call @plane (local.get $i))))
+%end
+
+%macro step_axis dst plane velocity
+(local.set @dst (call $step (call @plane (local.get $i)) (local.get @velocity) (local.get $dt)))
+%end
+
+(func $tick (export "tick") (export @FUSED) (param $dt f32) (result i32)
+  (local $i i32) (local $bits i32) (local $dst i32) (local $count i32)
+  (local $x f32) (local $y f32) (local $z f32)
+  (local $u f32) (local $v f32) (local $w f32)
+  (local.set $dst (global.get $output))
+  (block $done
+    (loop $each
+      (br_if $done (i32.ge_u (local.get $i) (global.get $used)))
+      (local.set $bits (i32.load8_u (call $mask (local.get $i))))
+      (if (i32.and (i32.load8_u (call $live (local.get $i)))
+                   (i32.eq (i32.and (local.get $bits) (i32.const @MOVING)) (i32.const @MOVING)))
+        (then
+          %use load_velocity $u $vx
+          %use load_velocity $v $vy
+          %use load_velocity $w $vz
+          %use step_axis $x $px $u
+          %use step_axis $y $py $v
+          %use step_axis $z $pz $w
+          ;; Health gates only the output, never motion.
+          (if (i32.and (local.get $bits) (i32.const @HEALTH))
+            (then
+              (call $store_position (local.get $dst) (local.get $x) (local.get $y) (local.get $z))
+              (call $store_health (local.get $dst) (f32.load (call $hp (local.get $i))))
+              (call $store_velocity (local.get $dst) (local.get $u) (local.get $v) (local.get $w))
+              %use finish_record
+            ))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $each)))
+  (local.get $count))

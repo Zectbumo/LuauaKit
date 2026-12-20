@@ -1,0 +1,14 @@
+%string NAME "sum @literal \"values\""
+%const FIRST 0x28
+(; Text here is inert, including nested (; @unknown ;) comments.
+%use not_a_call
+;)
+(module
+  (func $sum (export @NAME) (result i32) (local $s i32) (local $v i32)
+    %use add_nonnegative $s $v (i32.const @FIRST)
+    %use add_nonnegative $s $v (i32.const -7)
+    %use add_nonnegative $s $v (i32.add (i32.const 1) (i32.const 1))
+    (local.get $s))
+  (func $verify
+    (if (i32.ne (call $sum) (i32.const 42)) (then unreachable)))
+  (start $verify))
