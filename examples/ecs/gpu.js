@@ -74,21 +74,33 @@ export async function renderer(device, canvas, code, w) {
   const group = bind(device, pipeline, storage);
   const ptr = w.output_ptr() >>> 0;
   const memory = w.memory.buffer;
-  return function draw() {
+  return function draw(timer, marks) {
     const n = w.tick(dt);
     check(n === count, 'Live record count');
+    if (marks) marks[0] = performance.now();
     device.queue.writeBuffer(storage, 0, memory, ptr, n * Entity.stride);
+    if (marks) marks[1] = performance.now();
     const encoder = device.createCommandEncoder();
+    if (marks) marks[2] = performance.now();
+    const target = context.getCurrentTexture().createView();
+    if (marks) marks[3] = performance.now();
     const pass = encoder.beginRenderPass({
+      timestampWrites: timer?.writes,
       colorAttachments: [{
-        view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store',
+        view: target, loadOp: 'clear', storeOp: 'store',
         clearValue: [0.035, 0.095, 0.12, 1]
       }]
     });
+    if (marks) marks[4] = performance.now();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
+    if (marks) marks[5] = performance.now();
     pass.draw(6, n);
+    if (marks) marks[6] = performance.now();
     pass.end();
+    if (marks) marks[7] = performance.now();
+    if (timer) timer.resolve(encoder);
     device.queue.submit([encoder.finish()]);
+    if (marks) marks[8] = performance.now();
   };
 }

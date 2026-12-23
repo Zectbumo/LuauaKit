@@ -1,15 +1,12 @@
-;; One page per f32 plane, two pages of metadata, eight pages of output.
-;; The free list contains only recycled slots. [used, capacity) is untouched.
-(memory (export "memory") 17 17)
 (global $capacity i32 (i32.const 16384))
 (global $used (mut i32) (i32.const 0))
 (global $free (mut i32) (i32.const 0xffff))
-(global $output i32 (i32.const 0x90000))
 
 (func (export "output_ptr") (result i32) (global.get $output))
 
 ;; Addresses in the simulation have no dependency on the GPU layout.
-(func $px (param $i i32) (result i32) (i32.shl (local.get $i) (i32.const 2)))
+(func $px (param $i i32) (result i32)
+  (i32.add (global.get $base) (i32.shl (local.get $i) (i32.const 2))))
 (func $py (param $i i32) (result i32) (i32.add (i32.const 0x10000) (call $px (local.get $i))))
 (func $pz (param $i i32) (result i32) (i32.add (i32.const 0x20000) (call $px (local.get $i))))
 (func $vx (param $i i32) (result i32) (i32.add (i32.const 0x30000) (call $px (local.get $i))))
@@ -17,11 +14,11 @@
 (func $vz (param $i i32) (result i32) (i32.add (i32.const 0x50000) (call $px (local.get $i))))
 (func $hp (param $i i32) (result i32) (i32.add (i32.const 0x60000) (call $px (local.get $i))))
 (func $generation (param $i i32) (result i32)
-  (i32.add (i32.const 0x70000) (i32.shl (local.get $i) (i32.const 1))))
+  (i32.add (i32.add (global.get $base) (i32.const 0x70000)) (i32.shl (local.get $i) (i32.const 1))))
 (func $next (param $i i32) (result i32)
-  (i32.add (i32.const 0x78000) (i32.shl (local.get $i) (i32.const 1))))
-(func $live (param $i i32) (result i32) (i32.add (i32.const 0x80000) (local.get $i)))
-(func $mask (param $i i32) (result i32) (i32.add (i32.const 0x84000) (local.get $i)))
+  (i32.add (i32.add (global.get $base) (i32.const 0x78000)) (i32.shl (local.get $i) (i32.const 1))))
+(func $live (param $i i32) (result i32) (i32.add (i32.add (global.get $base) (i32.const 0x80000)) (local.get $i)))
+(func $mask (param $i i32) (result i32) (i32.add (i32.add (global.get $base) (i32.const 0x84000)) (local.get $i)))
 
 (func $slot (param $id i32) (result i32)
   (i32.and (local.get $id) (i32.const 0xffff)))

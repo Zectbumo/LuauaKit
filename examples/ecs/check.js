@@ -2,7 +2,7 @@ import { Entity } from '../../entity.js';
 
 export const count = 10000;
 export const dt = Math.fround(1 / 60);
-const seed = 0x12345678;
+export const seed = 0x12345678;
 const steps = 12;
 
 export function check(condition, message) {

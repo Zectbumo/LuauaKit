@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const ecs = new URLSearchParams(location.search).has('ecs');
 const folder = ecs ? 'ecs' : 'macros';
 const moduleName = ecs ? 'ecs' : 'sum';
-const names = ecs ? ['stores.wat', 'world.wat', 'kernels.watm', 'workload.wat'] : ['guards.watm', 'sum.watm'];
+const names = ecs ? ['standalone.wat', 'stores.wat', 'world.wat', 'kernels.watm', 'workload.wat'] : ['guards.watm', 'sum.watm'];
 const jump = el('jump');
 const wat = el('wat');
 

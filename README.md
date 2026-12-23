@@ -66,7 +66,7 @@ Copy the files for the pages you want to serve into a fresh directory, preservin
 | Macro explorer | `macro.wasm`, `macro.js` and `examples/macros/{index.html,main.js,guards.watm,sum.watm,sum.expanded.wat,sum.map}` |
 | Hot reload | `reload.js` and `examples/reload/{index.html,main.js,check.js,state.js,*.wasm}` |
 | Optional ECS simulation | `entity.js`, `entity.wgsl`, `ecs-contract.js` and `examples/ecs/{index.html,main.js,check.js,bench.js,gpu.js,flow.wgsl,ecs.wasm}` |
-| Optional ECS trace | Macro explorer assets plus `examples/ecs/{stores.wat,world.wat,kernels.watm,workload.wat,ecs.expanded.wat,ecs.map}` |
+| Optional ECS trace | Macro explorer assets plus `examples/ecs/{standalone.wat,stores.wat,world.wat,kernels.watm,workload.wat,ecs.expanded.wat,ecs.map}` |
 
 ## Where to edit
 

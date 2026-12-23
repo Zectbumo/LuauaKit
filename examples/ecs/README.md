@@ -44,7 +44,7 @@ Each Wasm instance owns one fixed 17-page memory (1,114,112 bytes). All ranges a
 - `tick_two_pass(dt)` is the original benchmark baseline. It calls `update(dt)` and then `pack()` inside Wasm. Both ticks return the packed count in one JS-to-Wasm call. The individual phase exports remain available for isolated timings.
 - `output_ptr()` returns a stable 16-byte-aligned start address. Only the first `count × Entity.stride` bytes are current. A pack overwrites this prefix. Older bytes beyond it are unspecified.
 
-The [macro processor](../macros/README.md) expands `stores.wat`, `world.wat`, [kernels.watm](kernels.watm) and `workload.wat` in that order. The update and pack passes share the `scan` loop. Both packing paths use `finish_record` and the stores and stride generated from `layout.wat`. The public record remains position at byte 0, health at 12, velocity at 16 and the full unsigned handle at 28, with stride 32.
+The [macro processor](../macros/README.md) expands `standalone.wat`, `stores.wat`, `world.wat`, [kernels.watm](kernels.watm) and `workload.wat` in that order. The update and pack passes share the `scan` loop. Both packing paths use `finish_record` and the stores and stride generated from `layout.wat`. The public record remains position at byte 0, health at 12, velocity at 16 and the full unsigned handle at 28, with stride 32.
 
 Run `make ecs` to inspect `ecs.expanded.wat` and `ecs.map` here. The [source explorer](../macros/index.html?ecs) shows how each generated line maps back to these inputs. Macro expansion runs at build time. The live simulation loads only the assembled ECS binary and its usual browser assets.
 

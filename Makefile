@@ -6,7 +6,9 @@ WABT = $$(dirname "$$(command -v wasm2c)")/..
 CC = cc
 CFLAGS = -O2
 ECS = examples/ecs
-WORLD = $(ECS)/stores.wat $(ECS)/world.wat $(ECS)/kernels.watm $(ECS)/workload.wat
+WORLD = $(ECS)/standalone.wat $(ECS)/stores.wat $(SIMULATION)
+SHARED = $(ECS)/shared
+SIMULATION = $(ECS)/world.wat $(ECS)/kernels.watm $(ECS)/workload.wat
 LAYOUTS = examples/layouts
 RECORDS = $(LAYOUTS)/records
 MACROS = examples/macros
@@ -26,7 +28,7 @@ macros: $(SUM).wasm
 
 reload: $(RELOAD)/state.js $(RELOAD_DEMO) $(RELOAD_TESTS)
 
-ecs: entity.js entity.wgsl $(ECS)/ecs.wasm
+ecs: entity.js entity.wgsl $(ECS)/ecs.wasm $(SHARED)/world.wasm $(SHARED)/table-pack.wasm
 
 layout.wasm: layout.wat
 	wat2wasm layout.wat -o layout.wasm
@@ -152,6 +154,16 @@ check: all $(LAYOUTS)/check.wasm check-reload
 $(ECS)/stores.wat: emit
 	./emit stores > $@.tmp && mv $@.tmp $@
 
+$(SHARED)/table-pack.wasm: watpp $(SHARED)/table-pack.wat $(ECS)/stores.wat
+	./watpp $(SHARED)/table-pack.wat $(ECS)/stores.wat > $@.tmp
+	wat2wasm $@.tmp -o $@
+	rm -f $@.tmp
+
+$(SHARED)/world.wasm: watpp $(SHARED)/import.wat $(ECS)/stores.wat $(SIMULATION)
+	./watpp $(SHARED)/import.wat $(ECS)/stores.wat $(SIMULATION) > $@.tmp
+	wat2wasm $@.tmp -o $@
+	rm -f $@.tmp
+
 $(ECS)/ecs.expanded.wat: watpp $(WORLD)
 	./watpp $(WORLD) > $@.tmp && mv $@.tmp $@
 
@@ -171,6 +183,8 @@ $(ECS)/check.wasm: $(ECS)/check.expanded.wat $(ECS)/check.map assemble.sh
 	sh assemble.sh $(ECS)/check.expanded.wat $(ECS)/check.map $@
 
 check-ecs: ecs $(ECS)/check.wasm
+	wasm-validate $(SHARED)/world.wasm
+	wasm-validate $(SHARED)/table-pack.wasm
 	wasm-validate $(ECS)/ecs.wasm
 	wasm-validate $(ECS)/check.wasm
 	wasm-interp $(ECS)/check.wasm
@@ -179,6 +193,8 @@ check-ecs: ecs $(ECS)/check.wasm
 	./watpp -m $(WORLD) | cmp - $(ECS)/ecs.map
 
 clean:
+	rm -f $(SHARED)/world.wasm $(SHARED)/world.wasm.tmp
+	rm -f $(SHARED)/table-pack.wasm $(SHARED)/table-pack.wasm.tmp
 	rm -f $(STATE) $(RELOAD)/state.js $(RELOAD)/reordered.watm $(RELOAD_DEMO) $(RELOAD_TESTS)
 	rm -f $(STATE).tmp $(RELOAD)/state.js.tmp $(RELOAD)/reordered.watm.tmp
 	for file in $(RELOAD_DEMO) $(RELOAD_TESTS); do rm -f "$$file.tmp" "$$file.err.tmp" "$$file.wat.tmp" "$$file.map.tmp"; done
