@@ -1,0 +1,111 @@
+diff --git a/src/gpu/webgpu/SDL_gpu_webgpu.c b/src/gpu/webgpu/SDL_gpu_webgpu.c
+--- a/src/gpu/webgpu/SDL_gpu_webgpu.c
++++ b/src/gpu/webgpu/SDL_gpu_webgpu.c
+@@ -1899,13 +1899,17 @@
+ {
+     WebGPUFence *fence = SDL_calloc(1, sizeof(*fence));
+ 
+-    fence->future.future = wgpuQueueOnSubmittedWorkDone(queue, (WGPUQueueWorkDoneCallbackInfo){
+-                                                                   .callback = WEBGPU_INTERNAL_FenceCallback,
+-                                                                   .mode = WGPUCallbackMode_WaitAnyOnly,
+-                                                                   .nextInChain = NULL,
+-                                                                   .userdata1 = fence,
+-                                                                   .userdata2 = NULL,
+-                                                               });
++    WGPUQueueWorkDoneCallbackInfo callback = {
++        .callback = WEBGPU_INTERNAL_FenceCallback,
++        .mode = WGPUCallbackMode_WaitAnyOnly,
++        .userdata1 = fence,
++    };
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++    // Promise completion runs on the same thread between browser turns.
++    // Mark ready fences there instead of polling each one on the next frame.
++    callback.mode = WGPUCallbackMode_AllowSpontaneous;
++#endif
++    fence->future.future = wgpuQueueOnSubmittedWorkDone(queue, callback);
+ 
+     return fence;
+ }
+@@ -2472,18 +2476,9 @@
+ 
+ static void WEBGPU_INTERNAL_CheckSubmittedCommandBuffers(WebGPURenderer *renderer)
+ {
+-    // We create a new buffer to store the non-completed command buffers.
+-    // Unoptimized? Yes.
+-    // Do I care? No.
+-    WebGPUSubmittedCommandBuffer **notCompleted = NULL;
+-    Uint32 notCompletedCapacity = 0;
+-    Uint32 notCompletedCount = 0;
+-
+-    if (renderer->submittedCommandBufferCount == 0) {
+-        return;
+-    }
+-
+-    for (int i = renderer->submittedCommandBufferCount; i-- > 0;) {
++    // Keep the allocation and compact pending submissions in place.
++    Uint32 pending = 0;
++    for (Uint32 i = 0; i < renderer->submittedCommandBufferCount; ++i) {
+         WebGPUSubmittedCommandBuffer *current = renderer->submittedCommandBuffers[i];
+ 
+         if (current == NULL) {
+@@ -2492,19 +2487,12 @@
+         }
+ 
+         if (!WEBGPU_INTERNAL_QueryFence(renderer, current->fence)) {
+-            // Still not done, let's shove it into notCompleted.
+-            WEBGPU_INTERNAL_InsertElementIntoArray(notCompleted, notCompletedCapacity, notCompletedCount, WebGPUSubmittedCommandBuffer *, current);
++            renderer->submittedCommandBuffers[pending++] = current;
+         } else {
+             WEBGPU_INTERNAL_QueueSubmittedCommandBufferForRelease(renderer, current);
+         }
+     }
+-
+-    // By now, all of the entries within submittedCommandBuffers should either have been queued for
+-    // release, or moved to notCompleted. We'll free submittedCommandBuffers and replace it with notCompleted.
+-    SDL_free(renderer->submittedCommandBuffers);
+-    renderer->submittedCommandBufferCapacity = notCompletedCapacity;
+-    renderer->submittedCommandBufferCount = notCompletedCount;
+-    renderer->submittedCommandBuffers = notCompleted;
++    renderer->submittedCommandBufferCount = pending;
+ }
+ 
+ static void WEBGPU_INTERNAL_ReleaseTextureContainer(WebGPURenderer *renderer, WebGPUTextureContainer *container);
+@@ -2515,9 +2503,7 @@
+ 
+ static void WEBGPU_INTERNAL_HandlePendingDestroys(WebGPURenderer *renderer)
+ {
+-    WebGPUQueuedDestroy **newQueuedDestroys = NULL;
+-    Uint32 newQueuedDestroysCapacity = 0;
+-    Uint32 newQueuedDestroysCount = 0;
++    Uint32 pending = 0;
+ 
+     // This needs to be run before the destruction loop since this function
+     // is what queues the submitted command buffers for freeing.
+@@ -2630,17 +2616,12 @@
+             if (wasReleased) {
+                 SDL_free(current);
+             } else {
+-                WEBGPU_INTERNAL_InsertElementIntoArray(newQueuedDestroys, newQueuedDestroysCapacity,
+-                                                       newQueuedDestroysCount, WebGPUQueuedDestroy *, current);
++                renderer->queuedDestroys[pending++] = current;
+                 current->destroysAttempted++;
+             }
+         }
+ 
+-        SDL_free(renderer->queuedDestroys);
+-
+-        renderer->queuedDestroyCapacity = newQueuedDestroysCapacity;
+-        renderer->queuedDestroyCount = newQueuedDestroysCount;
+-        renderer->queuedDestroys = newQueuedDestroys;
++        renderer->queuedDestroyCount = pending;
+     }
+ }
+ 
+@@ -5710,6 +5691,7 @@
+     SDL_DestroyMutex(renderer->destroyingSelfLock);
+     SDL_free(renderer->blitPipelines);
+     SDL_free(renderer->submittedCommandBuffers);
++    SDL_free(renderer->queuedDestroys);
+     SDL_free(renderer);
+     SDL_free(device);
+ }

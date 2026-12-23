@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.wasm binary
+# Blank context lines in unified diffs consist of a single space.
+examples/ecs/shared/*.patch whitespace=-blank-at-eol

@@ -16,6 +16,8 @@ Serve the repository root in a secure browser context. Open [the layout regressi
 
 The WAT scenario runs as the test module's start function so a trap fails `make check-ecs`. It checks empty and full worlds, exhaustion, invalid IDs, free-list reuse through generation retirement, component filters, order and the output boundaries. A full pack ends at the last byte of memory. Guards immediately before the output and after the 10,000-record prefix detect stray writes. No GPU or JS runtime is required for this scenario.
 
+For a direct WebGPU comparison of WAT, Luaua calling WAT, Luaua buffers, tables, cached slots and experimental classes, see the [game logic benchmark](shared/LOGIC.md). The [packed record benchmark](shared/PACKED.md) compares the class JIT, packed JIT and handwritten WAT. For a paired browser comparison with a Luaua VM and SDL_GPU, see the [shared memory benchmark](shared/README.md). The standalone demo below keeps its own memory.
+
 ## Memory and ownership
 
 Each Wasm instance owns one fixed 17-page memory (1,114,112 bytes). All ranges are half-open. The host may read the packed prefix. The simulation owns the rest of memory.

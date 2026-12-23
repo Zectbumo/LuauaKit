@@ -1,0 +1,67 @@
+diff --git a/src/gpu/webgpu/SDL_gpu_webgpu.c b/src/gpu/webgpu/SDL_gpu_webgpu.c
+--- a/src/gpu/webgpu/SDL_gpu_webgpu.c
++++ b/src/gpu/webgpu/SDL_gpu_webgpu.c
+@@ -3462,19 +3462,24 @@
+                                                           : SwapchainCompositionToSDLFormat[windowData->swapchainComposition];
+     texture->type = SDL_GPU_TEXTURETYPE_2D;
+     texture->usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+-    texture->fullTextureView = WEBGPU_INTERNAL_CreateTextureView(cmdBuf->renderer, texture, -1, 0);
++
++    // A surface texture has one mip and one layer. Its default view is
++    // both the full view and the only render attachment view.
++    texture->fullTextureView = SDL_calloc(1, sizeof(*texture->fullTextureView));
++    texture->fullTextureView->identifier = SDL_AtomicIncRef(&cmdBuf->renderer->nextBindableResourceID);
++    texture->fullTextureView->view = wgpuTextureCreateView(texture->texture, NULL);
++    texture->fullTextureView->parent = texture;
++    texture->textureViews = &texture->fullTextureView;
++    texture->textureViewCount = texture->textureViewCapacity = 1;
+ 
+     SDL_SetAtomicInt(&texture->referenceCount, 0);
+ 
+-    WebGPUTextureView *textureView = WEBGPU_INTERNAL_CreateTextureView(cmdBuf->renderer, texture, 0, 0);
+-    WEBGPU_INTERNAL_InsertElementIntoArray(texture->textureViews, texture->textureViewCapacity, texture->textureViewCount, WebGPUTextureView *, textureView);
+     WEBGPU_INTERNAL_InsertElementIntoArray(container->textures, container->textureCapacity, container->textureCount, WebGPUTexture *, texture);
+ 
+     container->activeTexture = texture;
+     container->header.info.width = wgpuTextureGetWidth(texture->texture);
+     container->header.info.height = wgpuTextureGetHeight(texture->texture);
+-    container->header.info.format = windowData->shouldUseFallbackFormat ? SwapchainCompositionToFallbackSDLFormat[windowData->swapchainComposition]
+-                                                                        : SwapchainCompositionToSDLFormat[windowData->swapchainComposition];
++    container->header.info.format = texture->format;
+     container->header.info.layer_count_or_depth = 1;
+     container->header.info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+     container->header.info.num_levels = 1;
+@@ -3487,10 +3492,10 @@
+     *swapchainTexture = (SDL_GPUTexture *)container;
+ 
+     if (width) {
+-        *width = wgpuTextureGetWidth(texture->texture);
++        *width = container->header.info.width;
+     }
+     if (height) {
+-        *height = wgpuTextureGetHeight(texture->texture);
++        *height = container->header.info.height;
+     }
+ 
+     return true;
+@@ -4263,14 +4268,16 @@
+ 
+ static void WEBGPU_INTERNAL_ReleaseTexture(WebGPURenderer *renderer, WebGPUTexture *texture)
+ {
+-    for (int i = 0; i < texture->textureViewCount; i++) {
+-        WEBGPU_INTERNAL_ReleaseTextureView(renderer, texture->textureViews[i]);
++    // Swapchain attachments borrow the full view and have no separate array.
++    if (texture->textureViews != &texture->fullTextureView) {
++        for (int i = 0; i < texture->textureViewCount; i++) {
++            WEBGPU_INTERNAL_ReleaseTextureView(renderer, texture->textureViews[i]);
++        }
++        SDL_free(texture->textureViews);
+     }
+ 
+     WEBGPU_INTERNAL_ReleaseTextureView(renderer, texture->fullTextureView);
+-
+     wgpuTextureRelease(texture->texture);
+-    SDL_free(texture->textureViews);
+     SDL_free(texture);
+     texture = NULL;
+ }

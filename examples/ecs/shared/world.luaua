@@ -1,0 +1,9 @@
+-- The buffer holds nine pages, including the reserved space after the masks.
+-- Read the first position from WAT and supply the next fixed timestep.
+local world = buffer.create(9 * 65536)
+local clock = 0x88000
+
+return world, function()
+  buffer.writeu32(world, clock + 4, buffer.readu32(world, 0))
+  buffer.writef32(world, clock, 1 / 60)
+end

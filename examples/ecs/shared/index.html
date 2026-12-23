@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Shared memory · WAT Toolkit</title>
+<style>
+  * {box-sizing: border-box}
+  body {max-width: 1080px; margin: auto; padding: 4vw; font: 16px/1.5 system-ui; color: #17313a; background: #f5f8f7}
+  header, nav {display: flex; align-items: center; justify-content: space-between; gap: 1em}
+  nav {color: #24645e; font: 600 13px monospace; letter-spacing: .08em}
+  h1 {font-size: clamp(24px,4vw,40px); letter-spacing: -.04em; margin: .65em 0 .15em}
+  a {color: inherit}
+  button {background: #145c56; color: white; padding: .7em 1em; border: none; border-radius: 6px; font: inherit; cursor: pointer; white-space: nowrap}
+  button:disabled {opacity: .5}
+  #status {background: #dff1ea; padding: 12px 16px; border-left: 4px solid #278377}
+  [data-status=fail] #status {background: #ffe9df; border-color: #be4a1e}
+  table {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums}
+  td, th {padding: .8em .4em; text-align: right; border-bottom: 1px solid #cedbd8}
+  th:first-child {text-align: left}
+  tbody tr:nth-child(odd) {background: #edf3f1}
+  #effects {font-variant-numeric: tabular-nums}
+  .scroll {overflow-x: auto}
+  #stages td:nth-child(4), #stages td:nth-child(7) {font-weight: 650; color: #145c56}
+  #stages tr:nth-last-child(-n+2) {font-weight: 650; background: #dff1ea}
+  #profile {margin-block: 2em}
+  #profile h2 {font-size: 1.25em}
+  table {min-width: 770px}
+  p, figcaption {color: #435d64}
+  section:not([hidden]) {display: grid; grid-template-columns: 1fr 1fr; gap: 16px}
+  section.ready:has(figure:nth-child(3):not([hidden])) {grid-template-columns: repeat(3, 1fr)}
+  figure {margin: 0; min-width: 0}
+  canvas {display: block; border-radius: 6px}
+  .ready canvas {width: 100% !important; height: auto !important}
+  figcaption {font-size: 14px; font-weight: 600; margin: .5em 0}
+  @media(max-width:620px) {section {grid-template-columns: 1fr} table {font-size: 13px} body {font-size: 14px}}
+</style>
+<nav>WAT TOOLKIT / ECS <a href="logic.html">Game logic comparison ↗</a> <a href="../">Original simulation ↗</a></nav>
+<header><h1>Luaua and SDL benchmark</h1><button disabled>Run again</button></header>
+<p>10,000 entities · 320,000 bytes per tick · 1/60 s timestep · <a href="./">Stock</a> · <a href="?compare=local">Local checkout</a> · <a href="?compare=view">Swapchain view only</a> · <a href="?compare">Both patches</a></p>
+<p id="variant" hidden></p>
+<p role="status" id="status">Loading Luaua, WAT and SDL3…</p>
+<div class="scroll">
+  <table>
+    <thead>
+      <tr><th>Time in µs</th><th colspan="2">Tick and pack</th><th colspan="2">Tick through submit</th><th>GPU draw</th><th colspan="2">In-frame p50</th></tr>
+      <tr><th>Simulation → renderer</th><th>p50</th><th>p95</th><th>p50</th><th>p95</th><th>Mean</th><th>Tick</th><th>Rest</th></tr>
+    </thead>
+    <tbody>
+      <tr id="directWat"><th>WAT → direct</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr id="directScript"><th>Luaua + WAT → direct</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr id="sdlWat"><th>WAT → SDL</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr id="sdlScript"><th>Luaua + WAT → SDL</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr hidden data-comparison id="patchedWat"><th>WAT → <span data-label></span> SDL</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr hidden data-comparison id="patchedScript"><th>Luaua + WAT → <span data-label></span> SDL</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+</div>
+<p id="effects"></p>
+<p id="render"></p>
+<p id="cpu">Scripted worlds run one Luaua callback per tick. Both SDL paths pack directly into the mapped upload buffer.</p>
+<div id="profile" hidden>
+  <header><h2>Host rendering stages</h2><a id="csv" download="ecs-stages.csv">Download CSV</a></header>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>Time in µs, excluding tick</th><th colspan="3">WAT</th><th colspan="3">Luaua + WAT</th></tr>
+        <tr><th>Stage</th><th>Direct</th><th>SDL</th><th>Δ</th><th>Direct</th><th>SDL</th><th>Δ</th></tr>
+      </thead>
+      <tbody id="stages"></tbody>
+    </table>
+  </div>
+  <p><span id="delta">Δ is SDL minus direct.</span> Each column averages the middle 81 of 101 pairs ranked by total difference. The control runs without stage probes. The CSV includes every pair.</p>
+</div>
+<section hidden>
+  <figure><canvas id="direct" width="1880" height="590"></canvas><figcaption>Direct WebGPU</figcaption></figure>
+  <figure><canvas id="canvas" width="1880" height="590"></canvas><figcaption>SDL_GPU → WebGPU</figcaption></figure>
+  <figure hidden data-comparison><canvas id="patchedCanvas" width="1880" height="590"></canvas><figcaption><span data-label></span> SDL_GPU → WebGPU</figcaption></figure>
+</section>
+<p id="gpu"></p>
+<small id="clock"></small>
+<p>Tick samples average 100 calls. In-frame timings split each submission sample into the tick and the rest of the renderer, including upload, command encoding and any swapchain wait. All paths draw six vertices per entity. GPU timestamps come from a separate run and exclude uploads and presentation.</p>
+<script type="module" src="main.js"></script>
+</html>

@@ -17,7 +17,7 @@ make check
 
 `make` builds both command-line tools, the original Entity layout, the multi-record sample, the macro sum and the hot reload demo. Use `make layouts`, `make macros` or `make reload` to build one sample and its prerequisites.
 
-`make check` validates the Wasm modules, compares generated files with independent fixtures, runs the storage and macro examples with `wasm-interp` and checks diagnostics and source maps. It includes `make check-reload`, which uses WABT's `wast2json` and `spectest-interp` to run three instances on one memory. Browser checks run separately. Use `make clean` to remove generated files, including any optional example builds.
+`make check` validates the Wasm modules, compares generated files with independent fixtures, runs the storage and macro examples with `wasm-interp` and checks diagnostics and source maps. It includes `make check-reload`, which uses WABT's `wast2json` and `spectest-interp` to run three instances on one memory. Browser checks run separately. Use `make clean` to remove make-generated files, including the optional ECS modules. The separate Emscripten build has its own build directory.
 
 For a custom installation, put WABT’s binaries on `PATH`. To override the detected prefix, pass `WABT` to make, for example `make WABT="$WABT_PREFIX" check`. Use matching versions of the runtime, headers and `wasm2c`. The native adapters run on the development machine only. No WASI support is required.
 
@@ -54,6 +54,8 @@ make check-ecs
 `make ecs` builds the simulation, its expanded WAT, its line map and the shared Entity files needed by the browser. `make check-ecs` builds the example as needed, validates both ECS modules, runs the acceptance scenario and compares the generated stores, kernel and map with fresh output.
 
 After `make ecs`, open the [simulation](examples/ecs/index.html) for CPU benchmarks and WebGPU checks, or the [ECS source trace](examples/macros/index.html?ecs) to inspect the kernel expansion. The [memory map and host interface](examples/ecs/README.md#memory-and-ownership) describe the example's storage and calls.
+
+The optional [Luaua and SDL3 benchmark](examples/ecs/shared/README.md) compares direct WebGPU and SDL_GPU with and without a Luaua callback. Both SDL paths pack directly into the mapped upload buffer. `make ecs` builds the shared WAT world and table packer. The [game logic comparison](examples/ecs/shared/LOGIC.md), [Luaua bytecode JIT](examples/ecs/shared/JIT.md) and [packed record benchmark](examples/ecs/shared/PACKED.md) use direct WebGPU throughout. The [native Luaua record benchmark](examples/ecs/shared/NATIVE.md) uses [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) directly. All direct WebGPU logic modes share one Emscripten build. SDL has a separate build.
 
 ## Static hosting
 
