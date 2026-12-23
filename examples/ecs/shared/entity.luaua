@@ -1,0 +1,9 @@
+-- Only the experimental class VM compiles this prelude.
+class Entity
+  public p
+  public v
+  public hp
+  public generation
+  public live
+  public mask
+end

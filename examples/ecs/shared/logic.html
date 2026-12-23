@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Game logic · WAT Toolkit</title>
+<style>
+  * {box-sizing: border-box}
+  body {max-width: 1150px; margin: auto; padding: 3vw; font: 16px/1.5 system-ui; color: #17313a; background: #f5f8f7}
+  nav, header {display: flex; gap: 1rem; align-items: center; justify-content: space-between}
+  nav {flex-wrap: wrap; font: 600 13px monospace; color: #24645e}
+  h1 {font-size: clamp(24px,4vw,38px); letter-spacing: -.04em; margin: .55em 0}
+  a {color: #145c56}
+  button {background: #145c56; color: white; padding: .7em 1em; border: 0; border-radius: 6px; font: inherit; cursor: pointer; white-space: nowrap}
+  button:disabled {opacity: .5}
+  #status {background: #dff1ea; border-left: 4px solid #278377; padding: .8em 1em}
+  [data-status=fail] #status {background: #ffe9df; border-color: #be4a1e}
+  .scroll {overflow-x: auto}
+  table {width: 100%; min-width: 880px; border-collapse: collapse; font-variant-numeric: tabular-nums}
+  td, th {padding: .7em .45em; text-align: right; border-bottom: 1px solid #cedbd8}
+  th:first-child {text-align: left}
+  tbody tr:nth-child(odd) {background: #edf3f1}
+  body:not(.jit) #rows tr:nth-last-child(-n+3), .jit #rows tr.compiled {background: #dff1ea}
+  #probes {min-width: 690px}
+  h2 {font-size: 1.25rem; margin-bottom: .25em}
+  td:nth-child(4), td:nth-child(7) {color: #145c56; font-weight: bold}
+  p, figcaption {color: #435d64}
+  section:not([hidden]) {display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin: 1.5em 0}
+  figure {margin: 0; min-width: 0}
+  canvas {width: 100%; display: block; border-radius: 6px}
+  figcaption {font-weight: 600; margin-top: .4em}
+  @media(max-width:620px) {section:not([hidden]) {grid-template-columns: 1fr} table {font-size: 14px}}
+</style>
+<nav>WAT TOOLKIT / ECS <a id="native" href="?native">Native records ↗</a> <a id="packed" href="?packed">Packed records ↗</a> <a id="mode" href="?jit">Bytecode JIT ↗</a> <a href="./">SDL comparison ↗</a></nav>
+<header><h1 id="title">Who runs the game loop?</h1><button disabled>Run again</button></header>
+<p>10,000 entities · 1/60 s steps · 320,000 bytes per draw · Direct WebGPU</p>
+<p role="status" id="status">Loading WAT and Luaua…</p>
+<div class="scroll">
+  <table>
+    <thead>
+      <tr><th>Time in µs</th><th colspan="4">CPU · warm batches</th><th colspan="4">Browser · one frame</th><th>GPU</th></tr>
+      <tr><th>Simulation</th><th>Update</th><th>Pack</th><th>Combined</th><th>Combined p95</th>
+        <th>Tick</th><th>To submit</th><th>p95</th><th>Rest</th><th>Pass mean</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<p id="effects"></p>
+<h2 id="probe-title">Field access for the WAT packer</h2>
+<p id="probe-notes">Lookup and writes are separate probes in µs. Savings compare each path with table hashing in the same round. Negative values mean extra time.</p>
+<div class="scroll">
+  <table id="probes">
+    <thead>
+      <tr id="columns"><th>Luaua state</th><th>Lookup</th><th>WAT writes</th><th>Lookup saved</th><th>Pack saved</th><th>CPU tick saved</th></tr>
+    </thead>
+    <tbody id="bridge"></tbody>
+  </table>
+</div>
+<p id="gpu"></p>
+<a id="csv" download="ecs-logic.csv" hidden>Download CSV</a>
+<section hidden></section>
+<p>All values are medians unless marked. Update and pack run separately. Combined measures a complete tick. <span id="notes">The last three paths update in Luaua and pack in WAT. Both Pack and Combined include field lookup. The first four paths fuse both steps.</span>
+To submit includes the tick, upload, encoding and submission. Rest excludes the tick.
+GPU timestamps come from a separate series and exclude upload and presentation.</p>
+<script type="module" src="logic.js"></script>
+</html>
