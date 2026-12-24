@@ -33,7 +33,7 @@ async function main() {
       el('status').textContent = 'Valid schema';
       el('size').textContent = text.length.toLocaleString('en-US') + ' bytes';
       download.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      const suffix = { stores: 'stores.wat', state: 'state.watm' };
+      const suffix = { stores: 'stores.wat', state: 'state.watm', luaua: 'luau' };
       download.download = 'records.' + (suffix[mode] || mode);
     } catch (error) {
       el('status').className = 'fail';

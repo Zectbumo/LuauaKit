@@ -72,6 +72,11 @@ async function worlds() {
   const shared = await WebAssembly.compileStreaming(get('world.wasm'));
   const packer = await WebAssembly.compileStreaming(get('table-pack.wasm'));
   const classCode = await (await get('entity.luaua')).text();
+  // The embedded VM has no filesystem require. Evaluate the generated
+  // module once per native world, before constructing its zero-based arrays.
+  const recordCode = native
+    ? 'local layouts = (function()\n' + await (await get('../../../entity.luau')).text() + 'end)()\n'
+    : '';
   const fresh = () => new WebAssembly.Instance(standalone).exports;
   const reference = checkReplay(fresh);
   const wat = populate(fresh);
@@ -85,8 +90,9 @@ async function worlds() {
       throw new Error(label + ' · ' + vm.UTF8ToString(vm._logic_error()));
     }
     const denseWat = kind === 'recordsWat';
+    const prelude = kind === 'classesWat' ? classCode + '\n' : kind === 'native' ? recordCode : '';
     if (!vm.ccall('start_logic', 'number', ['string', 'string', 'number', 'number'],
-      [kind === 'classesWat' ? classCode + '\n' + source : source, denseWat ? 'records' : kind, count, seed])) fail();
+      [prelude + source, denseWat ? 'records' : kind, count, seed])) fail();
     const records = denseWat || kind === 'records' || kind === 'native';
     if (records) check(vm._record_data, 'Rebuild the logic target for packed records');
     const ptr = records ? vm._record_data(count, Entity.stride, Entity.align,

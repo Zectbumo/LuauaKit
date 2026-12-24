@@ -4,9 +4,11 @@ base=examples/layouts/records
 out=$base.out.tmp
 err=$base.err.tmp
 trap 'rm -f "$out" "$err"' 0
-for mode in wat js wgsl stores state; do
+for mode in wat js wgsl stores state luaua; do
   ./emit "$mode" - < "$base.schema" > "$out"
-  cmp "$out" "$base.$mode"
+  suffix=$mode
+  if [ "$mode" = luaua ]; then suffix=luau; fi
+  cmp "$out" "$base.$suffix"
 done
 
 reject() {
@@ -18,7 +20,7 @@ reject() {
   grep -F -e "$2" "$err" > /dev/null || { cat "$err" >&2; exit 1; }
 }
 
-for mode in wat js wgsl stores state; do
+for mode in wat js wgsl stores state luaua; do
   printf 'struct A { id:u32 }\nstruct A { id:i32 }' | reject "$mode" '-:2:8: E8:'
   printf 'struct B {\r\n  id:u32,\r\n  id:f32 }' | reject "$mode" '-:3:3: E11:'
   printf 'struct A { x:bool }' | reject "$mode" '-:1:14: E13:'
@@ -54,4 +56,7 @@ records 17 1 | reject js 'E15:'
 records 1 64 | ./emit wat - > "$out"
 records 1 65 | reject wat 'E15:'
 records 4 64 | reject wat 'E16:'
+records 1 64 | ./emit luaua - > "$out"
+test "$(grep -c '"vec4u"' "$out")" -eq 64
+records 1 65 | reject luaua 'E15:'
 echo 'Multi-record generation and diagnostic checks passed'

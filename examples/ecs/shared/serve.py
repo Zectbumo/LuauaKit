@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 root = Path(__file__).resolve().parents[3]
 page = '/examples/ecs/shared/'
 assets = {
-  '/entity.js', '/entity.wgsl', '/entity.wasm', '/entity.wat',
+  '/entity.js', '/entity.wgsl', '/entity.wasm', '/entity.wat', '/entity.luau',
   '/index.html', '/test.js', '/layout.wasm',
   *('/examples/ecs/' + name for name in (
     'bench.js', 'check.js', 'ecs.wasm', 'flow.wgsl', 'gpu.js',

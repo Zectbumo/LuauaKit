@@ -137,8 +137,8 @@ API const void *record_data(unsigned count, unsigned stride, unsigned align,
   if (const void *rows = lua_torecordarray(vm, 1, nullptr, nullptr, nullptr)) {
     if (count != unsigned(slots) || align != 16 || uintptr_t(rows) % align ||
         !matchesArray(1, count, stride, 4) || !matchesArray(2, count, 2, 2) ||
-        !matchesField(1, 0, "p", "vec3f", position) || !matchesField(1, 1, "hp", "f32", health) ||
-        !matchesField(1, 2, "v", "vec3f", velocity) || !matchesField(1, 3, "id", "u32", id) ||
+        !matchesField(1, 0, "position", "vec3f", position) || !matchesField(1, 1, "health", "f32", health) ||
+        !matchesField(1, 2, "velocity", "vec3f", velocity) || !matchesField(1, 3, "id", "u32", id) ||
         !matchesField(2, 0, "live", "bool", 0) || !matchesField(2, 1, "mask", "u8", 1))
       return nullptr;
     const auto *flags = static_cast<const unsigned char *>(lua_torecordarray(vm, 2, nullptr, nullptr, nullptr));
@@ -287,7 +287,9 @@ API bool start_logic(const char *source, const char *kind, int count, unsigned s
     // Keep the interned keys rooted above the return values.
     const char *names[] = {"p", "v", "hp", "generation", "live", "mask"};
     for (int i = 0; i < 6; ++i) {
-      lua_pushstring(vm, names[i]);
+      // Native bytecode uses the generated fields plus the two flag keys.
+      const char *name = native && i < 4 ? lua_recordfield(vm, 1, i, nullptr, nullptr) : names[i];
+      lua_pushstring(vm, name);
       keys[i] = tsvalue(luaA_toobject(vm, -1));
     }
     if (classes && !resolveClass()) {

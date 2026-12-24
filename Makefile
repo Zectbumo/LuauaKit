@@ -20,15 +20,17 @@ COUNTER = $(RELOAD)/counter.watm
 RELOAD_DEMO = $(RELOAD)/v1.wasm $(RELOAD)/v2.wasm $(RELOAD)/reordered.wasm
 RELOAD_TESTS = $(RELOAD)/start.wasm $(RELOAD)/active.wasm $(RELOAD)/abi.wasm $(RELOAD)/signature.wasm $(RELOAD)/trap.wasm
 
-all: entity.wasm entity.js entity.wgsl layouts macros reload
+all: entity.wasm entity.js entity.wgsl entity.luau layouts macros reload
 
-layouts: $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).stores $(RECORDS).state
+layouts: $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).luau $(RECORDS).stores $(RECORDS).state
+
+luaua: entity.luau $(RECORDS).luau
 
 macros: $(SUM).wasm
 
 reload: $(RELOAD)/state.js $(RELOAD_DEMO) $(RELOAD_TESTS)
 
-ecs: entity.js entity.wgsl $(ECS)/ecs.wasm $(SHARED)/world.wasm $(SHARED)/table-pack.wasm
+ecs: entity.js entity.wgsl entity.luau $(ECS)/ecs.wasm $(SHARED)/world.wasm $(SHARED)/table-pack.wasm
 
 layout.wasm: layout.wat
 	wat2wasm layout.wat -o layout.wasm
@@ -53,6 +55,9 @@ entity.js: emit
 entity.wgsl: emit
 	./emit wgsl > $@.tmp && mv $@.tmp $@
 
+entity.luau: emit
+	./emit luaua > $@.tmp && mv $@.tmp $@
+
 entity.wasm: entity.wat
 	wat2wasm entity.wat -o entity.wasm
 
@@ -64,6 +69,9 @@ $(RECORDS).js: emit $(RECORDS).schema
 
 $(RECORDS).wgsl: emit $(RECORDS).schema
 	./emit wgsl $(RECORDS).schema > $@.tmp && mv $@.tmp $@
+
+$(RECORDS).luau: emit $(RECORDS).schema
+	./emit luaua $(RECORDS).schema > $@.tmp && mv $@.tmp $@
 
 $(RECORDS).stores: emit $(RECORDS).schema
 	./emit stores $(RECORDS).schema > $@.tmp && mv $@.tmp $@
@@ -143,6 +151,7 @@ check: all $(LAYOUTS)/check.wasm check-reload
 	./emit wat | cmp - entity.wat
 	./emit js | cmp - entity.js
 	./emit wgsl | cmp - entity.wgsl
+	./emit luaua | cmp - entity.luau
 	cmp entity.js expected.js
 	cmp entity.wgsl expected.wgsl
 	cmp $(RECORDS).js $(LAYOUTS)/expected.js
@@ -206,6 +215,7 @@ clean:
 	rm -f $(ECS)/ecs.expanded.wat.tmp $(ECS)/ecs.map.tmp $(ECS)/check.expanded.wat.tmp $(ECS)/check.map.tmp
 	rm -f $(ECS)/ecs.wasm.err.tmp $(ECS)/check.wasm.err.tmp
 	rm -f entity.wat.tmp entity.js.tmp entity.wgsl.tmp
+	rm -f entity.luau entity.luau.tmp $(RECORDS).luau $(RECORDS).luau.tmp
 	rm -f $(ECS)/stores.wat $(ECS)/ecs.wasm $(ECS)/check.wasm
 	rm -f $(ECS)/stores.wat.tmp $(ECS)/ecs.wasm.tmp $(ECS)/check.wasm.tmp
 	rm -f $(RECORDS).wat $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).stores

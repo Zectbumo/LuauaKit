@@ -26,7 +26,7 @@ The default-off `DebugLuauRecords` flag registers a library when the host opens 
 
 ### Binary layout
 
-The payload starts at a 16-byte boundary. Round the cursor up to each field's alignment in declaration order, advance it by the field size, then round the stride up to the maximum alignment. All payload and padding bytes start at zero. Every write replaces exactly the named field. No GC references or dynamic tags occur in payload bytes.
+The payload starts at a 16-byte boundary. Round the cursor up to each field's alignment in declaration order, advance it by the field size, then round the stride up to the maximum alignment. All payload and padding bytes start at zero. A component write changes just its four bytes. Whole-field assignments leave adjacent fields and padding untouched. No GC references or dynamic tags occur in payload bytes.
 
 | Format | Bytes | Alignment | Script conversion |
 | --- | ---: | ---: | --- |
@@ -36,9 +36,14 @@ The payload starts at a 16-byte boundary. Round the cursor up to each field's al
 | f32 | 4 | 4 | number rounded to binary32 |
 | f64 | 8 | 8 | binary64 number |
 | bool | 1 | 1 | boolean stored as 0 or 1 |
-| vec3f | 12 | 16 | first three vector lanes as binary32 |
+| vec2f, vec2i, vec2u | 8 | 8 | live view with x and y |
+| vec3f | 12 | 16 | first three built-in vector lanes as binary32 |
+| vec3i, vec3u | 12 | 16 | live view with x, y and z |
+| vec4f, vec4i, vec4u | 16 | 16 | live view with x, y, z and w |
 
-Integer fields require Luaua numbers within the exact signed or unsigned range. Fractions, NaNs, infinities, numeric strings and out-of-range writes fail before mutation. For example, i32 accepts −2147483648 through 2147483647. All these integers read back exactly as numbers. Floating-point fields accept numbers including nonfinite values. The tested IEEE configuration rounds to nearest, ties to even, with f32 overflow to signed infinity. NaN payload preservation is unspecified. The VM uses native byte order, little-endian on the tested target. Cross-endian transport requires conversion. The optional fourth vector component is discarded on store and zero on read. Only the default three-float build was measured.
+The vector suffix selects f32, i32 or u32 storage. The eight view formats expose components as numbers. Assign a named table or a same-width view to copy all lanes. The VM checks the entire assignment before changing storage. The original vec3f layout retains built-in vector arithmetic. See the [Luaua generation example](../../examples/layouts/README.md#luaua-packed-records).
+
+Integer fields require Luaua numbers within the exact signed or unsigned range. Fractions, NaNs, infinities, numeric strings and out-of-range writes fail before mutation. For example, i32 accepts −2147483648 through 2147483647. All these integers read back exactly as numbers. Floating-point fields accept numbers including nonfinite values. The tested IEEE configuration rounds to nearest, ties to even, with f32 overflow to signed infinity. NaN payload preservation is unspecified. The VM uses native byte order, little-endian on the tested target. Cross-endian transport requires conversion. For vec3f only, the optional fourth built-in vector component is discarded on store and zero on read. Only the default three-float build was measured.
 
 The example maps position to 0, health to 12, velocity to 16 and id to 28. The stride is 32. For a contrasting layout, `u8, f64, bool` has offsets 0, 8 and 16 with stride 24. Check the target C ABI, shader address space or serialization format before relying on this packing convention.
 
@@ -48,7 +53,7 @@ The example maps position to 0, health to 12, velocity to 16 and id to 28. The s
 
 In the original 0.745 build on MSVC x64, `sizeof(TValue)` and `sizeof(TKey)` stay at 16 bytes and `sizeof(GCObject)` stays at 224 bytes. A record header is 40 bytes, with 15 bytes reserved for alignment in each array and 16 bytes per descriptor in a schema. The unmodified and patched `global_State` sizes are 21,904 and 22,256 bytes. The extra 352 bytes comprise two tag-indexed pointers and one page set. This applies even with the library disabled. The tag shifts internal enum values and consumes the last four-bit table-key slot once the dead-key marker is included. A static assertion guards that limit. Embedders must rebuild.
 
-A TValue uses its GC pointer for the owner and its existing extra word for −2 (hidden schema), −1 (array) or a validated row index. Repeated indexing allocates nothing. The VM uses the same pair for raw equality, comparisons, hash lookup, key reinsertion and table search. Allocation of boxed vector values in a double-vector build is a separate consideration.
+A TValue uses its GC pointer for the owner and its existing extra word for −2 (hidden schema), −1 (array), a validated nonnegative row index or a vector view at −3 and below. A view encodes its aligned byte offset and a three-bit format index. Like a row, it keeps the whole array alive. Repeated indexing allocates nothing. The VM uses the same pair for raw equality, comparisons, hash lookup, key reinsertion and table search. Allocation of boxed vector values in a double-vector build is a separate consideration.
 
 ## Interpreter and native execution
 
@@ -56,7 +61,7 @@ Ordinary GETTABLE, GETTABLEN, GETTABLEKS, SETTABLEKS and length operations reach
 
 The CodeGen field helpers implement the same cache. In `CodeGen/src/IrLoweringX64.cpp` the existing table path remains first. The generated helper blocks can now skip a call after spilling live values and checking tags. Numeric indexing uses the existing exact-index conversion, an array sentinel check and an unsigned extent comparison. Negative values and the NaN conversion sentinel fail. Constant numeric indexing can still use the generic helper.
 
-A field access rejects negative sentinels, checks the dynamic ordinal and name, and computes the byte address from the current immutable stride and offset. Positive row indices are proven in range at construction, so the field path omits a second upper-bound test. A vec3f access moves eight bytes and four bytes separately. This protects the neighboring scalar and avoids reading beyond the final field. An f32 access converts between double and float. Writes guard the source tag before touching storage. All misses, other formats and non-default vector configurations use checked helpers. The optional `DebugLuauRecordHelpersOnly` flag isolates their cost.
+The x64 inline path rejects negative sentinels, checks the dynamic ordinal and name, and computes the byte address from the current immutable stride and offset. Positive row indices are proven in range at construction, so the field path omits a second upper-bound test. A vec3f access moves eight bytes and four bytes separately. This protects the neighboring scalar and avoids reading beyond the final field. An f32 access converts between double and float. Writes guard the source tag before touching storage. All misses, other formats and non-default vector configurations use checked helpers. The optional `DebugLuauRecordHelpersOnly` flag isolates their cost.
 
 The implementation reuses existing vector arithmetic and code generation. It does not fuse an update loop or hoist schema checks. A further optimization would require a dominating guard on an invariant array, a safepoint-safe reference to its owner, an induction-variable range proof and deoptimization to the original operation before any uncommitted store. Per-site guards currently add code to unrelated native modules when enabled. An IR-level alternative should use runtime feedback to restrict expansion to observed record sites, compare code size and share lowering between x64 and ARM64. ARM64 currently has the generic VM and cached CodeGen helpers. It was not executed here.
 

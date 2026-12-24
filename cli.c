@@ -16,12 +16,12 @@ static int generate(w2c_layout *module, u32 mode, const char *path) {
 }
 
 int main(int argc, char **argv) {
-  const char *modes[] = { "wat", "js", "wgsl", "stores", "state" };
+  const char *modes[] = { "wat", "js", "wgsl", "stores", "state", "luaua" };
   const unsigned count = sizeof modes / sizeof modes[0];
   unsigned mode = 0;
   while (argc >= 2 && mode < count && strcmp(modes[mode], argv[1])) ++mode;
   if (argc < 2 || argc > 3 || mode == count) {
-    fputs("usage: emit wat|js|wgsl|stores|state [schema-file|-]\n", stderr);
+    fputs("usage: emit wat|js|wgsl|stores|state|luaua [schema-file|-]\n", stderr);
     return 2;
   }
   wasm_rt_init();

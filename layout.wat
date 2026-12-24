@@ -305,9 +305,23 @@
     (call $put (i32.const 44))
     (call $text (i32.const 880)))
 
+  ;; Luaua modules return a table of factories. Keep literal name/format
+  ;; pairs so the type checker can infer each factory's row type.
+  (data (i32.const 896) "--!strict\0areturn {\0a\00")
+  (data (i32.const 920) " = record.define({\0a\00")
+  (data (i32.const 944) "    {\"\00")
+  (data (i32.const 952) "\", \"\00")
+  (data (i32.const 960) "\"},\0a\00")
+  (data (i32.const 968) "  }),\0a\00")
+
   (func $begin
     (global.set $cursor (i32.const 0))
     (global.set $alignment (i32.const 4))
+    (if (i32.eq (global.get $mode) (i32.const 5))
+      (then
+        (call $text (i32.const 760))
+        (call $text (global.get $record))
+        (call $text (i32.const 920))))
     (if (i32.eq (global.get $mode) (i32.const 4))
       (then
         (call $text (i32.const 872))
@@ -335,6 +349,13 @@
     (if (i32.gt_u (local.get $a) (global.get $alignment))
       (then (global.set $alignment (local.get $a))))
     (call $align (local.get $a))
+    (if (i32.eq (global.get $mode) (i32.const 5))
+      (then
+        (call $text (i32.const 944))
+        (call $text (local.get $name))
+        (call $text (i32.const 952))
+        (call $text (global.get $token))
+        (call $text (i32.const 960))))
     (if (i32.eq (global.get $mode) (i32.const 4))
       (then (call $state_field (local.get $name))))
     (if (i32.or (i32.eqz (global.get $mode)) (i32.eq (global.get $mode) (i32.const 3)))
@@ -352,6 +373,8 @@
 
   (func $finish
     (call $align (global.get $alignment))
+    (if (i32.eq (global.get $mode) (i32.const 5))
+      (then (call $text (i32.const 968))))
     (if (i32.eq (global.get $mode) (i32.const 4))
       (then
         (call $constant (i32.const 888))
@@ -420,7 +443,7 @@
     (global.set $qualified (local.get $named))
     (global.set $out (global.get $output))
     (global.set $record (global.get $records))
-    (if (i32.gt_u (local.get $format) (i32.const 4))
+    (if (i32.gt_u (local.get $format) (i32.const 5))
       (then (call $fail (i32.const 1)) (return (i32.const 0))))
     (if (i32.gt_u (local.get $n) (call $capacity))
       (then
@@ -433,6 +456,7 @@
       (then (call $fail (i32.const 3)) (return (i32.const 0))))
     (if (i32.eqz (global.get $mode)) (then (call $text (i32.const 416))))
     (if (i32.eq (global.get $mode) (i32.const 4)) (then (call $text (i32.const 832))))
+    (if (i32.eq (global.get $mode) (i32.const 5)) (then (call $text (i32.const 896))))
     (loop $records
       (if (i32.ge_u (global.get $record) (global.get $fields))
         (then (call $fail (i32.const 15)) (return (i32.const 0))))
@@ -441,6 +465,7 @@
       (global.set $record (i32.add (global.get $record) (i32.const 64)))
       (call $skip)
       (br_if $records (i32.lt_u (global.get $pos) (global.get $end))))
+    (if (i32.eq (global.get $mode) (i32.const 5)) (then (call $text (i32.const 824))))
     (if (i32.or (i32.eqz (global.get $mode)) (i32.eq (global.get $mode) (i32.const 4)))
       (then (call $text (i32.const 544))))
     (if (global.get $error) (then (return (i32.const 0))))

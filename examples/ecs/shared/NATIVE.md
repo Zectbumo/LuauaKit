@@ -19,14 +19,11 @@ For local VM development, append `-DECS_LUAUA_LOCAL_SOURCE=path/to/Luaua` to the
 
 ## Native storage
 
-The [script](logic.luaua) creates two zero-based arrays using [Luaua's record library](https://github.com/Zectbumo/Luaua/blob/feature/packed-records/RECORDS.md).
+`make ecs` generates `entity.luau` from the same built-in Entity declaration as `entity.js` and `entity.wgsl`. The [browser host](logic.js) loads that [packed record module](../../layouts/README.md#luaua-packed-records) as `layouts` for native worlds. The separate `entity.luaua` class prelude belongs to the class comparison. The [script](logic.luaua) owns the CPU-only flags.
 
 ```luau
-local Entity = record.define({
-  {"p", "vec3f"}, {"hp", "f32"}, {"v", "vec3f"}, {"id", "u32"}
-})
 local Flags = record.define({{"live", "bool"}, {"mask", "u8"}})
-local entities, flags = Entity.create(count), Flags.create(count)
+local entities, flags = layouts.Entity.create(count), Flags.create(count)
 ```
 
 The [host](logic.cpp) enables `DebugLuauRecords` only for the native record worlds. It roots both arrays, verifies names, formats, offsets, stride and dense membership through the public C API, and checks the payload against the generated Entity layout. At 10,000 rows WebGPU receives the 320,000-byte payload. The 20,000-byte live and mask array stays on the CPU.

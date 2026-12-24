@@ -54,14 +54,17 @@ export function lowerUpdate({ registers, code, up, k, band }, count, record = nu
     get(0);
     emit(0x28, 2, offset); // i32.load a pointer from the current Fields entry
   };
+  const split = record && up.includes('flags');
+  const position = split ? 'position' : 'p';
+  const velocity = split ? 'velocity' : 'v';
   // Return the byte displacement for an f32 lane, leaving its base
   // address on the Wasm stack. Packed rows need no pointer indirection.
   const vectorAddress = (key, j) => {
     if (record) {
       get(0);
-      return (key === 'p' ? record.position : record.velocity) + j * 4;
+      return (key === position ? record.position : record.velocity) + j * 4;
     }
-    address(key === 'p' ? 0 : 4);
+    address(key === position ? 0 : 4);
     return j * 4;
   };
   const f32 = new DataView(new ArrayBuffer(4));
@@ -74,7 +77,6 @@ export function lowerUpdate({ registers, code, up, k, band }, count, record = nu
   }
 
   // Fold the zero output count and specialize a single [0, count) loop.
-  const split = record && up.includes('flags');
   const dst = split ? null : take('LOADN');
   const start = take('LOADN');
   const limit = take('GETUPVAL');
@@ -121,7 +123,7 @@ export function lowerUpdate({ registers, code, up, k, band }, count, record = nu
           set(scalar(a));
           bind(a, key === 'live' ? 'bool' : 'uint');
         } else {
-          guard(types[b] === 'row' && (key === 'p' || key === 'v'));
+          guard(types[b] === 'row' && (key === position || key === velocity));
           for (let j = 0; j < 3; ++j) {
             const offset = vectorAddress(key, j);
             emit(0x2a, 2, ...leb(offset));
@@ -178,9 +180,9 @@ export function lowerUpdate({ registers, code, up, k, band }, count, record = nu
         bind(a, 'vec');
         break;
       case 'SETTABLEKS':
-        guard(types[b] === 'row' && types[a] === 'vec' && k[aux] === 'p');
+        guard(types[b] === 'row' && types[a] === 'vec' && k[aux] === position);
         for (let j = 0; j < 3; ++j) {
-          const offset = vectorAddress('p', j);
+          const offset = vectorAddress(position, j);
           get(lane(a, j));
           emit(0x38, 2, ...leb(offset));
         }

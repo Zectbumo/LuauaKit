@@ -99,13 +99,14 @@ export async function checkExample(generate, source, report) {
   catch (e) { error = e; }
   check(error?.code === 11 && error.line === 2 && error.column === 3, 'Duplicate diagnostic');
   const encoder = new TextEncoder();
-  for (const mode of ['wat', 'js', 'wgsl', 'stores', 'state']) {
-    const built = new Uint8Array(await (await asset(mode)).arrayBuffer());
+  const modes = ['wat', 'js', 'wgsl', 'stores', 'state', 'luaua'];
+  for (const mode of modes) {
+    const built = new Uint8Array(await (await asset(mode === 'luaua' ? 'luau' : mode)).arrayBuffer());
     const generated = encoder.encode(generate(source, mode));
     check(built.length === generated.length && built.every((b, i) => b === generated[i]),
       'CLI and browser differ for ' + mode);
   }
-  report('generator', 'pass', '5 outputs match the CLI');
+  report('generator', 'pass', modes.length + ' outputs match the CLI');
   const { instance } = await WebAssembly.instantiate(await (await asset('wasm')).arrayBuffer());
   const { inputs, shader, words } = exercise(instance.exports, await import('./records.js'));
   report('cpu', 'pass', '8 records and padding');

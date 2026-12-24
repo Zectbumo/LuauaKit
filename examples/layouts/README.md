@@ -18,6 +18,7 @@ struct Pixel { id: i32, uv: vec2f }
 EOF
 
 ./emit js lights.schema
+./emit luaua lights.schema > lights.luau
 ./emit wgsl - < lights.schema
 ./emit wat lights.schema > lights.wat
 wat2wasm lights.wat -o lights.wasm
@@ -31,6 +32,7 @@ wat2wasm lights.wat -o lights.wasm
 | --- | --- |
 | `js` | One frozen, named export per record. Field values, `stride` and `align` are in bytes. |
 | `wgsl` | Structs in declaration order. Add your own storage bindings and shader code. |
+| `luaua` | A strict module returning a named `record.define` factory per struct. Save it with the `.luau` extension for Luaua's module loader. |
 | `wat` | One module with an exported one-page memory and setters such as `set_Light_color(base, r, g, b)` and `set_Pixel_id(base, id)`. |
 | `stores` | WAT module fields with internal functions such as `$store_Light_color` and globals such as `$Light_stride`. Supply memory in the enclosing module. See [check.wat](check.wat). |
 | `state` | A macro fragment with byte constants such as `@Light_color` and `@Light_stride`, and one `wattoolkit.layout` custom section. Use [watpp and WABT annotations](../reload/README.md#declare-the-contract) to assemble it with your module fields. |
@@ -38,6 +40,38 @@ wat2wasm lights.wat -o lights.wasm
 Each setter takes an `i32` byte address followed by one scalar per lane. Use `f32` parameters for floating point and `i32` for both integer types. Unsigned values retain all 32 bits. Setters leave padding untouched. The caller is responsible for aligned bases and sufficient space.
 
 Omit the path to generate the original `Entity` outputs. This keeps existing calls such as `set_position` and `$store_position` and the global `$entity_stride` intact. Explicit schemas always qualify setter names, even for one record.
+
+## Luaua packed records
+
+Run `make luaua` in the repository root. To use the built-in Entity layout, save this as `move.luau` next to the generated `entity.luau`.
+
+```luau
+--!strict
+local Entity = require("./entity").Entity
+local entities = Entity.create(10000)
+entities[0].velocity = vector.create(2, 0, 0)
+for i = 0, #entities do
+  local row = entities[i]
+  row.position += row.velocity * 0.5
+end
+assert(entities[0].position.x == 1)
+```
+
+Run `luau --fflags=DebugLuauRecords=true move.luau` with the CLI from [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/blob/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142/RECORDS.md). The fork uses zero-based indexing and half-open loops. Each factory creates a fixed-length array with zeroed fields. Entity retains its 32-byte stride and offsets 0, 12, 16 and 28.
+
+All twelve schema types map directly to Luaua formats. Each field keeps its name and occupies one of the 64 available slots. The VM handles alignment and tail padding. The [native ECS example](../ecs/shared/NATIVE.md#native-storage) checks the VM's layout against JavaScript offsets before uploading the array to WebGPU.
+
+`vec3f` uses the built-in vector value. The remaining vector formats expose live views with numeric `x`, `y`, `z` and `w` components up to the declared width. Assign a named table or a same-width view to copy all components, or write a component directly. For example, the [sample schema](records.schema) supports the following code from the repository root.
+
+```luau
+local layouts = require("./examples/layouts/records")
+local sprite = layouts.Sprite.create(1)[0]
+sprite.uv = {x = 0.25, y = 0.75}
+sprite.tint.w = 1
+local tile = layouts.Tile.create(1)[0]
+tile.grid.x = -42
+tile.extent.y = 4294967295
+```
 
 ## Schema rules
 
@@ -60,7 +94,7 @@ On failure the CLI exits with a nonzero status, leaves stdout empty and prints t
 
 ## Browser and Wasm API
 
-Serve the repository root in a secure browser context. The [editor](index.html) generates text locally as you type. **Download** saves the selected output. The checks below the editor run only the built sample. They compare the five outputs with the CLI, check two records per layout including padding, then compare all 66 field words with a WebGPU readback. Without an adapter the GPU check is skipped.
+Serve the repository root in a secure browser context. The [editor](index.html) generates text locally as you type. **Download** saves the selected output. The checks below the editor run only the built sample. They compare the six outputs with the CLI, check two records per layout including padding, then compare all 66 field words with a WebGPU readback. Without an adapter the GPU check is skipped.
 
 Use [layout.js](../../layout.js) from a browser module at the project root. Instantiate once and reuse the function.
 
@@ -71,6 +105,7 @@ const generate = await createGenerator();
 const schema = 'struct Light { id: u32, color: vec3f, intensity: f32 }';
 const offsets = generate(schema, 'js');
 const shaderTypes = generate(schema, 'wgsl');
+const packedRecords = generate(schema, 'luaua');
 const state = generate(schema, 'state');
 ```
 
@@ -79,5 +114,5 @@ Each call returns a string or throws an error with `code`, `line` and `column`. 
 To use `layout.wasm` directly, instantiate it without imports and use its exported memory.
 
 1. Encode the schema as UTF-8. Check the byte count against `input_capacity()` and copy the bytes to `input_ptr()`.
-2. Call `generate_schema(mode, byteCount)`. Modes 0 through 4 select `wat`, `js`, `wgsl`, `stores` and `state` in order. `generate(mode)` selects the built-in Entity instead.
+2. Call `generate_schema(mode, byteCount)`. Modes 0 through 5 select `wat`, `js`, `wgsl`, `stores`, `state` and `luaua` in order. `generate(mode)` selects the built-in Entity instead.
 3. A positive return value is the number of bytes to copy from `output_ptr()` before the next call. On zero, read `error_code()`, `error_line()`, `error_column()` and the NUL-terminated message at `error_message()`. Discard any partial output.

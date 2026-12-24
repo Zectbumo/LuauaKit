@@ -44,14 +44,11 @@ end
 -- The feature branch keeps simulation metadata in its own record array.
 -- Only the payload goes to WebGPU. Both arrays stay rooted in the host.
 if native then
-  local Entity = record.define({
-    {"p", "vec3f"}, {"hp", "f32"}, {"v", "vec3f"}, {"id", "u32"}
-  })
   local Flags = record.define({{"live", "bool"}, {"mask", "u8"}})
-  local entities, flags = Entity.create(count), Flags.create(count)
+  local entities, flags = layouts.Entity.create(count), Flags.create(count)
   for i = 0, count do
     local e, f = entities[i], flags[i]
-    e.p, e.v, e.hp = spawn()
+    e.position, e.velocity, e.health = spawn()
     e.id = 65536 + i
     f.live, f.mask = true, 7
   end
@@ -60,7 +57,7 @@ if native then
       local f = flags[i]
       if f.live and bit32.band(f.mask, 3) == 3 then
         local e = entities[i]
-        e.p += e.v * dt
+        e.position += e.velocity * dt
       end
     end
     return 0

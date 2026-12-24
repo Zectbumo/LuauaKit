@@ -27,6 +27,7 @@ id_ed25519
 /entity.wat
 /entity.js
 /entity.wgsl
+/entity.luau
 /macro-gen.c
 /macro-gen.h
 /watpp
@@ -42,6 +43,7 @@ id_ed25519
 /examples/layouts/records.wat
 /examples/layouts/records.js
 /examples/layouts/records.wgsl
+/examples/layouts/records.luau
 /examples/layouts/records.stores
 /examples/layouts/records.state
 *.tmp

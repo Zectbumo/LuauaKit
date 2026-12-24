@@ -8,7 +8,7 @@ export async function createGenerator(url = new URL('./layout.wasm', import.meta
   const capacity = w.input_capacity();
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const formats = ['wat', 'js', 'wgsl', 'stores', 'state'];
+  const formats = ['wat', 'js', 'wgsl', 'stores', 'state', 'luaua'];
 
   return function generate(source, format) {
     // Bound the encoding work and signal excess input without writing past it.
