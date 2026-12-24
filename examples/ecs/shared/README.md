@@ -15,7 +15,7 @@ The two SDL paths differ in world allocation and the per-tick script. The WAT-on
 
 ## Build and run
 
-Run from the repository root with the [toolkit prerequisites](../../../README.md), an activated Emscripten SDK, CMake 3.28 or newer and Ninja. CMake fetches the pinned [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) commit [281fa071](https://github.com/Zectbumo/Luaua/commit/281fa07148d96a8cccb441e034ad1b4d4f86c72f) and [SDL development revision](https://github.com/libsdl-org/SDL/tree/5bd067cf1f16f27db721d142d2fbb6fbcde85c78) and checks the archives. Emscripten supplies the Emdawnwebgpu port. The first build needs network access.
+Run from the repository root with the [toolkit prerequisites](../../../README.md), an activated Emscripten SDK, CMake 3.28 or newer and Ninja. CMake fetches the pinned [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) commit [fd98c1c6](https://github.com/Zectbumo/Luaua/commit/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142) and [SDL development revision](https://github.com/libsdl-org/SDL/tree/5bd067cf1f16f27db721d142d2fbb6fbcde85c78) and checks the archives. Emscripten supplies the Emdawnwebgpu port. The first build needs network access.
 
 ```sh
 make check-ecs

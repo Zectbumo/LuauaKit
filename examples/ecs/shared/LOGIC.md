@@ -68,7 +68,7 @@ Only the class VM enables `DebugLuauUserDefinedClasses` and `DebugLuauUserDefine
 
 ## Build and run
 
-From the repository root use the [toolkit prerequisites](../../../README.md), an activated Emscripten SDK, CMake 3.28 or later, Ninja and Python 3. This target fetches the pinned [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) commit [281fa071](https://github.com/Zectbumo/Luaua/commit/281fa07148d96a8cccb441e034ad1b4d4f86c72f) and skips SDL entirely.
+From the repository root use the [toolkit prerequisites](../../../README.md), an activated Emscripten SDK, CMake 3.28 or later, Ninja and Python 3. This target fetches the pinned [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) commit [fd98c1c6](https://github.com/Zectbumo/Luaua/commit/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142) and skips SDL entirely.
 
 ```sh
 make check-ecs

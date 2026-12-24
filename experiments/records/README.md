@@ -2,7 +2,7 @@
 
 **Recommendation — keep the experiment opt-in.** The memory saving over tables and classes is large. The evidence does **not** justify adding a permanent VM type to Luau yet. Explicit buffers use essentially the same memory, win the compiled tick at every scale tested and require no additional VM type tag. Records are attractive when code needs ordinary field access and a binary view of the same data.
 
-The benchmark builds [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [281fa071](https://github.com/Zectbumo/Luaua/commit/281fa07148d96a8cccb441e034ad1b4d4f86c72f) directly. The control uses the branch’s [Luaua 0.751 main base](https://github.com/Zectbumo/Luaua/commit/8a22f03393b1d65f1b0653af0aa83973cb572e62). Both revisions and archive hashes are in [the shared dependency file](../../cmake/Luaua.cmake). This host needs no ECS, WAT, browser or GPU.
+The benchmark builds [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [fd98c1c6](https://github.com/Zectbumo/Luaua/commit/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142) directly. The control uses [Luaua 0.751 main at fadd3d52](https://github.com/Zectbumo/Luaua/commit/fadd3d52849da12a3c807b7518a3719e7fa30882). Both revisions and archive hashes are in [the shared dependency file](../../cmake/Luaua.cmake). This host needs no ECS, WAT, browser or GPU.
 
 See the [record contract](https://github.com/Zectbumo/Luaua/blob/feature/packed-records/RECORDS.md), [design](DESIGN.md), [measurements](RESULTS.md), [issue draft](ISSUE.md) and [RFC draft](type-record-arrays.md).
 

@@ -1,6 +1,6 @@
 # Native Luaua packed records
 
-[Open the eight-path benchmark](logic.html?native) after building the direct WebGPU logic target. CMake fetches [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [281fa071](https://github.com/Zectbumo/Luaua/commit/281fa07148d96a8cccb441e034ad1b4d4f86c72f) and checks its archive hash. The browser and the [standalone experiment](../../../experiments/records/README.md) share [one dependency file](../../../cmake/Luaua.cmake).
+[Open the eight-path benchmark](logic.html?native) after building the direct WebGPU logic target. CMake fetches [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [fd98c1c6](https://github.com/Zectbumo/Luaua/commit/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142) and checks its archive hash. The browser and the [standalone experiment](../../../experiments/records/README.md) share [one dependency file](../../../cmake/Luaua.cmake).
 
 ## Build and run
 
