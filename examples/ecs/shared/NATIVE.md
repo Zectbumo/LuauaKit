@@ -1,6 +1,6 @@
 # Native Luaua packed records
 
-[Open the eight-path benchmark](logic.html?native) after building the direct WebGPU logic target. CMake fetches [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [fd98c1c6](https://github.com/Zectbumo/Luaua/commit/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142) and checks its archive hash. The browser and the [standalone experiment](../../../experiments/records/README.md) share [one dependency file](../../../cmake/Luaua.cmake).
+[Open the eight-path benchmark](logic.html?native) after building the direct WebGPU logic target. CMake fetches [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at [251db2d2](https://github.com/Zectbumo/Luaua/commit/251db2d2aa23d2097fae17ce3e958ea1bea52300) and checks its archive hash. The browser and the [standalone experiment](../../../experiments/records/README.md) share [one dependency file](../../../cmake/Luaua.cmake).
 
 ## Build and run
 
@@ -26,7 +26,9 @@ local Flags = record.define({{"live", "bool"}, {"mask", "u8"}})
 local entities, flags = layouts.Entity.create(count), Flags.create(count)
 ```
 
-The [host](logic.cpp) enables `DebugLuauRecords` only for the native record worlds. It roots both arrays, verifies names, formats, offsets, stride and dense membership through the public C API, and checks the payload against the generated Entity layout. At 10,000 rows WebGPU receives the 320,000-byte payload. The 20,000-byte live and mask array stays on the CPU.
+Before allocating rows, the script uses [record reflection](../../layouts/README.md#record-reflection) to compare Entity's stride, alignment and field offsets with the generated JavaScript constants. This runs once per native world, outside the timed loop.
+
+The [host](logic.cpp) enables `DebugLuauRecords` only for the native record worlds. It roots both arrays and independently verifies names, formats, offsets, stride and dense membership through the public C API before exposing memory to the JIT and WebGPU. At 10,000 rows WebGPU receives the 320,000-byte payload. The 20,000-byte live and mask array stays on the CPU.
 
 The [browser JIT](update-jit.js) specializes the loaded loop after an interpreted tick. It checks which array supplies each field. The userdata loop has different bytecode. Each path must match the independent simulation reference, full packed bytes, WGSL readback and rendered pixels. The comparison assumes dense membership, exclusive access and the [supported loop shape](JIT.md#how-it-works).
 

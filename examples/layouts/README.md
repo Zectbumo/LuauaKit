@@ -57,7 +57,7 @@ end
 assert(entities[0].position.x == 1)
 ```
 
-Run `luau --fflags=DebugLuauRecords=true move.luau` with the CLI from [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/blob/fd98c1c63c8fc243b9cfb9bbe84bbde0bd764142/RECORDS.md). The fork uses zero-based indexing and half-open loops. Each factory creates a fixed-length array with zeroed fields. Entity retains its 32-byte stride and offsets 0, 12, 16 and 28.
+Run `luau --fflags=DebugLuauRecords=true move.luau` with the CLI from [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/blob/251db2d2aa23d2097fae17ce3e958ea1bea52300/RECORDS.md). The fork uses zero-based indexing and half-open loops. Each factory creates a fixed-length array with zeroed fields. Entity retains its 32-byte stride and offsets 0, 12, 16 and 28.
 
 All twelve schema types map directly to Luaua formats. Each field keeps its name and occupies one of the 64 available slots. The VM handles alignment and tail padding. The [native ECS example](../ecs/shared/NATIVE.md#native-storage) checks the VM's layout against JavaScript offsets before uploading the array to WebGPU.
 
@@ -72,6 +72,22 @@ local tile = layouts.Tile.create(1)[0]
 tile.grid.x = -42
 tile.extent.y = 4294967295
 ```
+
+## Record reflection
+
+Inspect a generated factory before allocating rows. The stride includes tail padding. Each field's size excludes padding.
+
+```luau
+local Entity = require("./entity").Entity
+assert(record.sizeof(Entity) == 32)
+assert(record.alignof(Entity) == 16)
+assert(record.offsetof(Entity, "health") == 12)
+for i, field in record.fields(Entity) do
+  print(i, field.name, field.type, field.offset, field.size, field.align)
+end
+```
+
+Run `make check-luaua` with the feature branch's `luau` on `PATH`, or use `make check-luaua LUAUA=path/to/luau`. The [reflection example](reflect.luau) loads the generated factories for Entity and the four sample records. It reconstructs JavaScript offsets and WGSL structs in declaration order. The target shows a diff if either output disagrees with the WAT generator. This optional check needs no GPU.
 
 ## Schema rules
 

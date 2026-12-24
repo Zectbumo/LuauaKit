@@ -17,6 +17,8 @@ make check
 
 `make` builds both command-line tools, the original Entity layout, the multi-record sample, the macro sum and the hot reload demo. Use `make layouts`, `make macros` or `make reload` to build one sample and its prerequisites. Use `make luaua` to generate just the two packed record modules, `entity.luau` and `examples/layouts/records.luau`. Generation requires no Luaua installation.
 
+With Luaua's packed-records CLI, run `make check-luaua` to [compare reflected layouts](examples/layouts/README.md#record-reflection) with the generator's JavaScript and WGSL. Set `LUAUA` on the make command line to select the executable.
+
 `make check` validates the Wasm modules, compares generated files with independent fixtures, runs the storage and macro examples with `wasm-interp` and checks diagnostics and source maps. It includes `make check-reload`, which uses WABT's `wast2json` and `spectest-interp` to run three instances on one memory. Browser checks run separately. Use `make clean` to remove make-generated files, including the optional ECS modules. The separate Emscripten build has its own build directory.
 
 For a custom installation, put WABT’s binaries on `PATH`. To override the detected prefix, pass `WABT` to make, for example `make WABT="$WABT_PREFIX" check`. Use matching versions of the runtime, headers and `wasm2c`. The native adapters run on the development machine only. No WASI support is required.

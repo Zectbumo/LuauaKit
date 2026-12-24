@@ -44,8 +44,15 @@ end
 -- The feature branch keeps simulation metadata in its own record array.
 -- Only the payload goes to WebGPU. Both arrays stay rooted in the host.
 if native then
+  -- Check the generated JS contract once, before allocating or timing a world.
+  local payload = layouts.Entity
+  assert(record.sizeof(payload) == stride, "Entity stride mismatch")
+  assert(record.alignof(payload) == align, "Entity alignment mismatch")
+  for name, offset in {position = position, health = health, velocity = velocity, id = id} do
+    assert(record.offsetof(payload, name) == offset, "Entity offset mismatch for " .. name)
+  end
   local Flags = record.define({{"live", "bool"}, {"mask", "u8"}})
-  local entities, flags = layouts.Entity.create(count), Flags.create(count)
+  local entities, flags = payload.create(count), Flags.create(count)
   for i = 0, count do
     local e, f = entities[i], flags[i]
     e.position, e.velocity, e.health = spawn()

@@ -5,6 +5,7 @@
 WABT = $$(dirname "$$(command -v wasm2c)")/..
 CC = cc
 CFLAGS = -O2
+LUAUA = luau
 ECS = examples/ecs
 WORLD = $(ECS)/standalone.wat $(ECS)/stores.wat $(SIMULATION)
 SHARED = $(ECS)/shared
@@ -25,6 +26,13 @@ all: entity.wasm entity.js entity.wgsl entity.luau layouts macros reload
 layouts: $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).luau $(RECORDS).stores $(RECORDS).state
 
 luaua: entity.luau $(RECORDS).luau
+
+# Optional cross-check with the packed-records CLI. Accept CRLF from Windows.
+check-luaua: luaua entity.js entity.wgsl $(RECORDS).js $(RECORDS).wgsl
+	"$(LUAUA)" --fflags=DebugLuauRecords=true $(LAYOUTS)/reflect.luau > $(RECORDS).reflect.tmp
+	tr -d '\r' < $(RECORDS).reflect.tmp > $(RECORDS).layout.tmp
+	cat entity.js $(RECORDS).js entity.wgsl $(RECORDS).wgsl | diff -u - $(RECORDS).layout.tmp
+	rm -f $(RECORDS).reflect.tmp $(RECORDS).layout.tmp
 
 macros: $(SUM).wasm
 
@@ -216,6 +224,7 @@ clean:
 	rm -f $(ECS)/ecs.wasm.err.tmp $(ECS)/check.wasm.err.tmp
 	rm -f entity.wat.tmp entity.js.tmp entity.wgsl.tmp
 	rm -f entity.luau entity.luau.tmp $(RECORDS).luau $(RECORDS).luau.tmp
+	rm -f $(RECORDS).reflect.tmp $(RECORDS).layout.tmp
 	rm -f $(ECS)/stores.wat $(ECS)/ecs.wasm $(ECS)/check.wasm
 	rm -f $(ECS)/stores.wat.tmp $(ECS)/ecs.wasm.tmp $(ECS)/check.wasm.tmp
 	rm -f $(RECORDS).wat $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).stores
