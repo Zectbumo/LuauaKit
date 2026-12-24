@@ -1,5 +1,5 @@
-#ifndef WAT_TOOLKIT_HOST_H
-#define WAT_TOOLKIT_HOST_H
+#ifndef LUAUAKIT_HOST_H
+#define LUAUAKIT_HOST_H
 
 #include "generator.h"
 

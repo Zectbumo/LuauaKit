@@ -1,9 +1,9 @@
-# WAT Toolkit
+# LuauaKit
 
-WAT Toolkit helps you write WebAssembly Text Format (WAT), share record layouts across languages and reload running modules. The WAT schema generator and Luaua macro processor run from the command line or a browser. Luaua projects can use packed record definitions as their source of truth.
+LuauaKit is a Luaua SDK for sharing packed records between your application and WebGPU. Define a record once in Luaua and generate WebAssembly Text Format (WAT), JavaScript and WGSL that agree on every field offset.
 
-- The [layout generator](examples/layouts/README.md) turns WebGPU storage declarations into WAT setters, JavaScript byte offsets, WGSL structs, [Luaua packed records](examples/layouts/README.md#luaua-packed-records) and reusable WAT stores.
-- The [Luaua generator](examples/layouts/README.md#start-from-luaua) reads your `record.define` factories directly and emits standalone WAT setters, internal stores, JavaScript and WGSL.
+- The [Luaua record generator](examples/layouts/README.md#start-from-luaua) reads your `record.define` factories directly and emits WAT setters and stores, JavaScript byte offsets and WGSL structs.
+- The [WAT schema generator](examples/layouts/README.md#try-it) starts from WebGPU storage declarations and can also generate [Luaua packed records](examples/layouts/README.md#luaua-packed-records).
 - The [macro processor](examples/macros/README.md) expands parameterized templates, assigns local labels and traces generated lines to their source files and call sites.
 - The [hot reload helper](examples/reload/README.md) checks a replacement's layout and ABI, then lets the host switch instances between calls while keeping the same linear memory. It uses standard JavaScript and WebAssembly APIs.
 
@@ -29,8 +29,8 @@ For a custom installation, put WABT’s binaries on `PATH`. To override the dete
 ## Try the tools
 
 ```sh
-./emit js examples/layouts/records.schema
 sh emit-luaua.sh stores entity.luau
+./emit js examples/layouts/records.schema
 ./emit luaua examples/layouts/records.schema
 ./emit state examples/reload/state.schema
 printf 'struct Light { id: u32, color: vec3f }\nstruct Pixel { id: i32, uv: vec2f }\n' | ./emit wgsl -
@@ -38,7 +38,7 @@ printf 'struct Light { id: u32, color: vec3f }\nstruct Pixel { id: i32, uv: vec2
 ./watpp -m examples/macros/guards.watm examples/macros/sum.watm
 ```
 
-`./emit` accepts a schema file or `-` for stdin. Omit the input to generate the built-in Entity layout. `./watpp` takes source files in order and writes expanded WAT. Add `-m` to print the corresponding line map.
+`sh emit-luaua.sh` takes an output format and a Luaua module. `./emit` accepts a schema file or `-` for stdin. Omit the input to generate the built-in Entity layout. `./watpp` takes source files in order and writes expanded WAT. Add `-m` to print the corresponding line map.
 
 ## Browser checks
 

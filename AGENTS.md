@@ -1,6 +1,6 @@
-# WAT Toolkit
+# LuauaKit
 
-The toolkit provides a reusable storage layout generator and a macro processor written in WAT. The generator emits WAT, JavaScript and WGSL from shared declarations. The processor expands WAT templates and maps generated lines to their sources.
+LuauaKit is a Luaua SDK with a reusable storage layout generator and a Luaua macro processor. The generator emits WAT, JavaScript and WGSL from shared declarations. The processor expands WAT templates and maps generated lines to their sources.
 
 - Keep the toolkit independent of its consumers. Storage policy, scheduling and game logic belong in examples.
 - Keep `make`, `make check`, `make layouts`, `make macros` and `make reload` independent of the optional ECS example. Use the standalone record, sum and reload examples for toolkit checks and browser demos.

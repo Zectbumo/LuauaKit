@@ -1,5 +1,5 @@
-#ifndef WAT_TOOLKIT_BUFFERS_H
-#define WAT_TOOLKIT_BUFFERS_H
+#ifndef LUAUAKIT_BUFFERS_H
+#define LUAUAKIT_BUFFERS_H
 
 #include <stdio.h>
 #include <string.h>

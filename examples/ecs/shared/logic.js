@@ -17,7 +17,7 @@ const packed = native || query.has('packed');
 const jit = packed || query.has('jit');
 if (jit) {
   document.body.classList.add('jit');
-  document.title = el('title').textContent = 'Luaua bytecode to Wasm';
+  el('title').textContent = 'Luaua bytecode to Wasm';
   el('mode').href = 'logic.html';
   el('mode').textContent = 'All seven paths ↗';
   el('csv').download = 'ecs-jit.csv';
@@ -32,19 +32,20 @@ if (jit) {
   el('notes').textContent = 'JIT Update includes fresh field lookup. The combined JIT tick shares that lookup with the packer. Interpreter paths resolve fields after updating. Standalone Pack always includes lookup for Luaua worlds.';
 }
 if (packed) {
-  document.title = el('title').textContent = 'GPU-compatible packed records';
+  el('title').textContent = 'GPU-compatible packed records';
   el('packed').href = '?jit';
   el('packed').textContent = 'Bytecode JIT ↗';
   el('csv').download = 'ecs-packed.csv';
   el('notes').textContent = 'Packed rows are the upload buffer. They have no lookup or packing phase. The class JIT resolves fields once for the combined tick. Both paths include the live and mask checks.';
 }
 if (native) {
-  document.title = el('title').textContent = 'Native Luaua records';
+  el('title').textContent = 'Native Luaua records';
   el('native').href = '?packed';
   el('native').textContent = 'Packed userdata ↗';
   el('csv').download = 'ecs-native.csv';
   el('notes').textContent = 'The shader sees a 32-byte row. Live and mask occupy a separate two-byte row. Each JIT uses the loaded Luaua loop.';
 }
+if (jit) document.title = 'LuauaKit · ' + el('title').textContent;
 button.onclick = () => location.reload();
 
 function finish(status, message) {

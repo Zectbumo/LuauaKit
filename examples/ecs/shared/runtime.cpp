@@ -85,7 +85,7 @@ static SDL_GPUShader *shader(const char *code, SDL_GPUShaderStage stage, const c
 API bool start_gpu(const char *code, int width, int height, const char *selector) {
   if (!SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, selector)) return false;
   if (!SDL_Init(SDL_INIT_VIDEO)) return false;
-  window = SDL_CreateWindow("Shared ECS", width, height, 0);
+  window = SDL_CreateWindow(emscripten_get_window_title(), width, height, 0);
   if (!window) return false;
   gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_WGSL, false, "webgpu");
   if (!gpu || !SDL_ClaimWindowForGPUDevice(gpu, window)) return false;
