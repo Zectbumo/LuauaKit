@@ -11,6 +11,9 @@ trap 'rm -f "$out" "$map" "$err" "$bin"' 0
 
 ./watpp "$src" "$main" > "$out"
 ./watpp -m "$src" "$main" > "$map"
+# Captured from the original WAT processor before the Luaua port.
+cmp "$out" "$dir/expected.wat"
+cmp "$map" "$dir/expected.map"
 cmp "$out" "$dir/sum.expanded.wat"
 cmp "$map" "$dir/sum.map"
 ./watpp "$src" - < "$main" | cmp - "$out"
@@ -67,5 +70,5 @@ printf ';;%65535s' '' | reject 'M1:'
 awk 'BEGIN { print "%macro wide"; printf ";;%4096s\n", ""; print "%end"
   for (i = 0; i < 64; ++i) print "%use wide" }' | reject 'M27:'
 
-./watpp macro.wat | cmp - macro.wat
+./watpp layout.wat | cmp - layout.wat
 echo 'Macro expansion, label hygiene and nested source maps passed'

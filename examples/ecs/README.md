@@ -4,7 +4,7 @@ The example moves up to 16,384 entities. Each slot owns independent Position, Ve
 
 ## Run
 
-From the repository root, use the [toolkit build instructions](../../README.md) with WABT 1.0.41 and a C compiler.
+From the repository root, use the [toolkit build instructions](../../README.md#build-and-verify-the-toolkit).
 
 ```sh
 make clean
@@ -48,7 +48,7 @@ Each Wasm instance owns one fixed 17-page memory (1,114,112 bytes). All ranges a
 
 The [macro processor](../macros/README.md) expands `standalone.wat`, `stores.wat`, `world.wat`, [kernels.watm](kernels.watm) and `workload.wat` in that order. The update and pack passes share the `scan` loop. Both packing paths use `finish_record` and the stores and stride generated from `layout.wat`. The public record remains position at byte 0, health at 12, velocity at 16 and the full unsigned handle at 28, with stride 32.
 
-Run `make ecs` to inspect `ecs.expanded.wat` and `ecs.map` here. The [source explorer](../macros/index.html?ecs) shows how each generated line maps back to these inputs. Macro expansion runs at build time. The live simulation loads only the assembled ECS binary and its usual browser assets.
+Run `make ecs` to inspect `ecs.expanded.wat` and `ecs.map` here. With Emscripten activated, run `make macros-web` for the [source explorer](../macros/index.html?ecs). It shows how each generated line maps back to these inputs. Macro expansion runs at build time. The live simulation loads only the assembled ECS binary and its usual browser assets.
 
 ```js
 // Cache these once after instantiation. The memory cannot grow.

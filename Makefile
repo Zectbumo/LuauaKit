@@ -6,12 +6,17 @@ WABT = $$(dirname "$$(command -v wasm2c)")/..
 CC = cc
 CFLAGS = -O2
 LUAUA = luau
+CMAKE = cmake
+EMCMAKE = emcmake
+WATPP_SOURCES = macro.luau watpp.cpp cmake/watpp/CMakeLists.txt cmake/watpp/processor.h.in cmake/Luaua.cmake
 ECS = examples/ecs
 WORLD = $(ECS)/standalone.wat $(ECS)/stores.wat $(SIMULATION)
 SHARED = $(ECS)/shared
 SIMULATION = $(ECS)/world.wat $(ECS)/kernels.watm $(ECS)/workload.wat
 LAYOUTS = examples/layouts
 RECORDS = $(LAYOUTS)/records
+LIGHTS = $(LAYOUTS)/lights
+LIGHT_OUTPUTS = $(LIGHTS).wat $(LIGHTS).js $(LIGHTS).wgsl
 MACROS = examples/macros
 SUM = $(MACROS)/sum
 SUM_INPUTS = $(MACROS)/guards.watm $(SUM).watm
@@ -27,12 +32,14 @@ layouts: $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).luau $(RECORDS
 
 luaua: entity.luau $(RECORDS).luau
 
-# Optional cross-check with the packed-records CLI. Accept CRLF from Windows.
-check-luaua: luaua entity.js entity.wgsl $(RECORDS).js $(RECORDS).wgsl
-	"$(LUAUA)" --fflags=DebugLuauRecords=true $(LAYOUTS)/reflect.luau > $(RECORDS).reflect.tmp
-	tr -d '\r' < $(RECORDS).reflect.tmp > $(RECORDS).layout.tmp
-	cat entity.js $(RECORDS).js entity.wgsl $(RECORDS).wgsl | diff -u - $(RECORDS).layout.tmp
-	rm -f $(RECORDS).reflect.tmp $(RECORDS).layout.tmp
+# Start from hand-written factories. This path only needs the Luaua CLI.
+from-luaua: $(LIGHT_OUTPUTS)
+
+$(LIGHT_OUTPUTS): $(LIGHTS).luau emit-luaua.sh emit.luau layout.luau
+	file=$@; LUAUA="$(LUAUA)" sh emit-luaua.sh "$${file##*.}" $(LIGHTS).luau > $@.tmp && mv $@.tmp $@
+
+check-luaua: from-luaua luaua entity.wat entity.js entity.wgsl $(RECORDS).wat $(RECORDS).js $(RECORDS).wgsl
+	sh $(LAYOUTS)/check-luaua.sh "$(LUAUA)"
 
 macros: $(SUM).wasm
 
@@ -47,12 +54,17 @@ emit: layout.wasm cli.c host.c host.h buffers.h
 	wasm2c -n layout layout.wasm -o generator.c
 	$(CC) $(CFLAGS) -I"$(WABT)/include" cli.c host.c generator.c -L"$(WABT)/lib" -lwasm-rt-impl -lm -pthread -o emit
 
-macro.wasm: macro.wat
-	wat2wasm macro.wat -o macro.wasm
+watpp: $(WATPP_SOURCES)
+	$(CMAKE) -S cmake/watpp -B build/watpp -DCMAKE_BUILD_TYPE=Release
+	$(CMAKE) --build build/watpp --target watpp --config Release
+	cp build/watpp/watpp $@.tmp && mv $@.tmp $@
 
-watpp: macro.wasm watpp.c buffers.h
-	wasm2c -n macro macro.wasm -o macro-gen.c
-	$(CC) $(CFLAGS) -I"$(WABT)/include" watpp.c macro-gen.c -L"$(WABT)/lib" -lwasm-rt-impl -lm -pthread -o watpp
+# Emscripten is only required for the browser source explorer.
+macros-web: macros
+	$(EMCMAKE) $(CMAKE) -S cmake/watpp -B build/watpp-web -DCMAKE_BUILD_TYPE=Release
+	$(CMAKE) --build build/watpp-web --target watpp --config Release
+	cp build/watpp-web/macro.mjs macro-runtime.js
+	cp build/watpp-web/macro.wasm .
 
 entity.wat: emit
 	./emit wat > $@.tmp && mv $@.tmp $@
@@ -148,7 +160,6 @@ check-reload: reload
 
 check: all $(LAYOUTS)/check.wasm check-reload
 	wasm-validate layout.wasm
-	wasm-validate macro.wasm
 	wasm-validate entity.wasm
 	wasm-validate $(RECORDS).wasm
 	wasm-validate $(LAYOUTS)/check.wasm
@@ -216,7 +227,7 @@ clean:
 	rm -f $(STATE).tmp $(RELOAD)/state.js.tmp $(RELOAD)/reordered.watm.tmp
 	for file in $(RELOAD_DEMO) $(RELOAD_TESTS); do rm -f "$$file.tmp" "$$file.err.tmp" "$$file.wat.tmp" "$$file.map.tmp"; done
 	rm -f layout.wasm generator.c generator.h emit entity.wat entity.wasm entity.js entity.wgsl
-	rm -f macro.wasm macro-gen.c macro-gen.h watpp
+	rm -f macro.wasm macro-runtime.js macro-gen.c macro-gen.h watpp watpp.tmp
 	rm -f $(SUM).expanded.wat $(SUM).map $(SUM).wasm
 	rm -f $(SUM).expanded.wat.tmp $(SUM).map.tmp $(SUM).wasm.tmp $(SUM).wasm.err.tmp
 	rm -f $(ECS)/ecs.expanded.wat $(ECS)/ecs.map $(ECS)/check.expanded.wat $(ECS)/check.map
@@ -224,7 +235,7 @@ clean:
 	rm -f $(ECS)/ecs.wasm.err.tmp $(ECS)/check.wasm.err.tmp
 	rm -f entity.wat.tmp entity.js.tmp entity.wgsl.tmp
 	rm -f entity.luau entity.luau.tmp $(RECORDS).luau $(RECORDS).luau.tmp
-	rm -f $(RECORDS).reflect.tmp $(RECORDS).layout.tmp
+	rm -f $(LIGHT_OUTPUTS) $(LIGHTS).wat.tmp $(LIGHTS).js.tmp $(LIGHTS).wgsl.tmp
 	rm -f $(ECS)/stores.wat $(ECS)/ecs.wasm $(ECS)/check.wasm
 	rm -f $(ECS)/stores.wat.tmp $(ECS)/ecs.wasm.tmp $(ECS)/check.wasm.tmp
 	rm -f $(RECORDS).wat $(RECORDS).wasm $(RECORDS).js $(RECORDS).wgsl $(RECORDS).stores

@@ -1,0 +1,1 @@
+static const char processor[] = R"luaua(@processor@)luaua";

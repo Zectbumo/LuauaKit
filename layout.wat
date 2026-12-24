@@ -3,7 +3,7 @@
 (module
   (memory (export "memory") 1 1)
   ;; [0,4096) constants, [4096,49152) output, [49152,57344) caller input.
-  ;; The remaining 8 KiB holds names and a temporary token, in 64-byte slots.
+  ;; The remaining 8 KiB holds 64-byte name slots and WAT symbol offsets.
   (global $output i32 (i32.const 4096))
   (global $input i32 (i32.const 49152))
   (global $records i32 (i32.const 57344))
@@ -53,10 +53,11 @@
   (data (i32.const 1920) "expected ',' or '}' after field type\00")
   (data (i32.const 1984) "too many declarations (16 records, 64 fields per record)\00")
   (data (i32.const 2048) "output exceeds 45056 bytes\00")
+  (data (i32.const 2112) "duplicate WAT symbol after snake_case conversion\00")
 
   ;; WGSL specification, keywords and reserved words.
   ;; Use exact, case-sensitive matches. JS also needs Object, stride and align.
-  (data (i32.const 2112)
+  (data (i32.const 2176)
     "alias\00break\00case\00const\00const_assert\00continue\00continuing\00default\00"
     "diagnostic\00discard\00else\00enable\00false\00fn\00for\00if\00let\00loop\00"
     "override\00requires\00return\00struct\00switch\00true\00var\00while\00"
@@ -188,7 +189,7 @@
             (then (call $fail (i32.const 6)) return))
           (local.set $p (i32.add (local.get $p) (i32.const 1)))
           (br_if $scan (i32.load8_u (local.get $p))))))
-    (if (i32.ge_s (call $lookup (i32.const 2112) (local.get $dst)) (i32.const 0))
+    (if (i32.ge_s (call $lookup (i32.const 2176) (local.get $dst)) (i32.const 0))
       (then (call $fail (i32.const 7)) return))
     (local.set $p (local.get $base))
     (loop $previous
@@ -241,15 +242,61 @@
   (data (i32.const 648) "  (global $\00")
   (data (i32.const 664) "entity\00")
   (data (i32.const 672) "_stride i32 (i32.const \00")
+  ;; Split lower-to-upper transitions and the last capital of an acronym
+  ;; before a lowercase letter, e.g. GPUBuffer.viewID -> gpu_buffer_view_id.
+  (func $upper (param $c i32) (result i32)
+    (i32.lt_u (i32.sub (local.get $c) (i32.const 65)) (i32.const 26)))
+  (func $snake_case (param $p i32) (local $prev i32) (local $c i32) (local $sep i32)
+    (loop $each
+      (if (i32.eqz (local.tee $c (i32.load8_u (local.get $p)))) (then return))
+      (local.set $p (i32.add (local.get $p) (i32.const 1)))
+      (if (i32.eq (local.get $c) (i32.const 95))
+        (then (local.set $sep (i32.const 1)) (br $each)))
+      (if (call $upper (local.get $c))
+        (then
+          (if (i32.or (i32.eqz (call $upper (local.get $prev)))
+                      (i32.lt_u (i32.sub (i32.load8_u (local.get $p)) (i32.const 97)) (i32.const 26)))
+            (then (local.set $sep (i32.const 1))))))
+      (if (i32.and (local.get $sep) (i32.ne (local.get $prev) (i32.const 0)))
+        (then (call $put (i32.const 95))))
+      (call $put (i32.or (local.get $c) (i32.const 32)))
+      (local.set $prev (local.get $c))
+      (local.set $sep (i32.const 0))
+      (br $each)))
+
+  ;; At most 16 * (64 setters + 1 stride) two-byte offsets fit at 62528.
+  ;; Compare the actual emitted spelling including its terminating delimiter.
+  (global $symbols_end (mut i32) (i32.const 62528))
+  (func $check_symbol (param $start i32) (local $slot i32) (local $a i32) (local $b i32)
+    (if (global.get $error) (then return))
+    (local.set $slot (i32.const 62528))
+    (block $new
+      (loop $previous
+        (br_if $new (i32.eq (local.get $slot) (global.get $symbols_end)))
+        (local.set $a (i32.load16_u (local.get $slot)))
+        (local.set $b (local.get $start))
+        (local.set $slot (i32.add (local.get $slot) (i32.const 2)))
+        (loop $compare
+          (br_if $previous (i32.ne (i32.load8_u (local.get $a)) (i32.load8_u (local.get $b))))
+          (local.set $a (i32.add (local.get $a) (i32.const 1)))
+          (local.set $b (i32.add (local.get $b) (i32.const 1)))
+          (br_if $compare (i32.lt_u (local.get $b) (global.get $out))))
+        (call $fail (i32.const 17))
+        return))
+    (i32.store16 (local.get $slot) (local.get $start))
+    (global.set $symbols_end (i32.add (local.get $slot) (i32.const 2))))
+
   (func $setter (param $name i32) (param $lanes i32) (param $integer i32)
-    (local $i i32) (local $internal i32)
+    (local $i i32) (local $internal i32) (local $start i32)
     (local.set $internal (i32.eq (global.get $mode) (i32.const 3)))
     (call $text (select (i32.const 488) (i32.const 464) (local.get $internal)))
+    (local.set $start (global.get $out))
     (if (global.get $qualified)
-      (then (call $text (global.get $record)) (call $put (i32.const 95))))
-    (call $text (local.get $name))
+      (then (call $snake_case (global.get $record)) (call $put (i32.const 95))))
+    (call $snake_case (local.get $name))
     (if (i32.eqz (local.get $internal)) (then (call $text (i32.const 508))))
     (call $text (i32.const 512))
+    (call $check_symbol (local.get $start))
     (loop $param
       (call $text (select (i32.const 536) (i32.const 528) (local.get $integer)))
       (local.set $i (i32.add (local.get $i) (i32.const 1)))
@@ -371,7 +418,7 @@
         (call $text (i32.const 776))))
     (global.set $cursor (i32.add (global.get $cursor) (local.get $size))))
 
-  (func $finish
+  (func $finish (local $start i32)
     (call $align (global.get $alignment))
     (if (i32.eq (global.get $mode) (i32.const 5))
       (then (call $text (i32.const 968))))
@@ -395,8 +442,10 @@
     (if (i32.eq (global.get $mode) (i32.const 3))
       (then
         (call $text (i32.const 648))
-        (call $text (select (global.get $record) (i32.const 664) (global.get $qualified)))
+        (local.set $start (global.get $out))
+        (call $snake_case (select (global.get $record) (i32.const 664) (global.get $qualified)))
         (call $text (i32.const 672))
+        (call $check_symbol (local.get $start))
         (call $number (global.get $cursor))
         (call $text (i32.const 632)))))
 
@@ -432,6 +481,22 @@
         (br $fields)))
     (call $finish))
 
+  ;; Named factory properties do not retain insertion order in Luaua.
+  (data (i32.const 976) "  __order = {\00")
+  (data (i32.const 992) ", \00")
+  (data (i32.const 996) "},\0a\00")
+  (func $record_order (local $p i32)
+    (call $text (i32.const 976))
+    (local.set $p (global.get $records))
+    (loop $each
+      (call $put (i32.const 34))
+      (call $text (local.get $p))
+      (call $put (i32.const 34))
+      (local.set $p (i32.add (local.get $p) (i32.const 64)))
+      (if (i32.lt_u (local.get $p) (global.get $record))
+        (then (call $text (i32.const 992)) (br $each))))
+    (call $text (i32.const 996)))
+
   (func $build (param $format i32) (param $p i32) (param $n i32) (param $named i32) (result i32)
     (global.set $error (i32.const 0))
     (global.set $line (i32.const 0))
@@ -442,6 +507,7 @@
     (global.set $mode (local.get $format))
     (global.set $qualified (local.get $named))
     (global.set $out (global.get $output))
+    (global.set $symbols_end (i32.const 62528))
     (global.set $record (global.get $records))
     (if (i32.gt_u (local.get $format) (i32.const 5))
       (then (call $fail (i32.const 1)) (return (i32.const 0))))
@@ -465,7 +531,10 @@
       (global.set $record (i32.add (global.get $record) (i32.const 64)))
       (call $skip)
       (br_if $records (i32.lt_u (global.get $pos) (global.get $end))))
-    (if (i32.eq (global.get $mode) (i32.const 5)) (then (call $text (i32.const 824))))
+    (if (i32.eq (global.get $mode) (i32.const 5))
+      (then
+        (if (global.get $qualified) (then (call $record_order)))
+        (call $text (i32.const 824))))
     (if (i32.or (i32.eqz (global.get $mode)) (i32.eq (global.get $mode) (i32.const 4)))
       (then (call $text (i32.const 544))))
     (if (global.get $error) (then (return (i32.const 0))))

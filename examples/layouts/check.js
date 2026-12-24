@@ -44,7 +44,7 @@ function exercise(w, layouts) {
           writes.push(`  result[${index}] = bitcast<u32>(${member});`);
           return value;
         });
-        w[`set_${name}_${field}`](base, ...values);
+        w[`set_${name.toLowerCase()}_${field}`](base, ...values);
       }
     }
     const bad = actual.findIndex((v, i) => v !== reference[i]);

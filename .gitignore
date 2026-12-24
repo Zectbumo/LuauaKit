@@ -28,9 +28,9 @@ id_ed25519
 /entity.js
 /entity.wgsl
 /entity.luau
-/macro-gen.c
-/macro-gen.h
 /watpp
+/build/watpp*/
+/macro-runtime.js
 /examples/macros/sum.expanded.wat
 /examples/macros/sum.map
 /examples/reload/state.js
@@ -46,5 +46,8 @@ id_ed25519
 /examples/layouts/records.luau
 /examples/layouts/records.stores
 /examples/layouts/records.state
+/examples/layouts/lights.wat
+/examples/layouts/lights.js
+/examples/layouts/lights.wgsl
 *.tmp
 /examples/ecs/shared/build/

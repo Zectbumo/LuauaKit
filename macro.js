@@ -1,44 +1,46 @@
-// One import-free processor per caller. Copy the result and its locations
-// before the next expansion resets the fixed Wasm workspace.
+// One sandbox per expansion. Copy the result before the next reset.
+import createRuntime from './macro-runtime.js';
+
 export async function createProcessor(url = new URL('./macro.wasm', import.meta.url)) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Cannot load macro.wasm (HTTP ' + response.status + ')');
-  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
-  const w = instance.exports;
-  const memory = new Uint8Array(w.memory.buffer);
+  const w = await createRuntime({ locateFile: () => String(url) });
   const encoder = new TextEncoder();
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
   return function expand(files) {
-    function trace(loc) {
-      const result = [];
-      for (; loc; loc = w.caller(loc)) {
-        result.push({ file: files[w.file_index(loc)].name, line: w.line_number(loc) });
-      }
-      return result;
-    }
-
-    w.reset();
+    let code = w._reset();
     for (const { text } of files) {
-      const capacity = w.input_capacity();
-      const bytes = encoder.encode(text.slice(0, capacity + 1));
-      memory.set(bytes.subarray(0, capacity), w.input_ptr());
-      w.add_source(bytes.length);
-      if (w.error_code()) break;
+      if (code) break;
+      const limit = w._input_capacity() + 1;
+      const bytes = encoder.encode(text.slice(0, limit)).subarray(0, limit);
+      w.HEAPU8.set(bytes, w._input_ptr());
+      code = w._add_source(bytes.length);
     }
-    const length = w.expand();
-    const code = w.error_code();
+    if (!code) code = w._expand();
+
+    const p = w._output_ptr();
+    const result = decoder.decode(w.HEAPU8.subarray(p, p + w._output_length()));
+    if (code < 0) throw new Error(result);
+    // Each trace contains (line, file index) pairs, then a zero sentinel.
+    const lines = [];
+    let i = w._locations() >>> 2;
+    const end = i + w._location_count();
+    while (i < end) {
+      const trace = [];
+      while (w.HEAPU32[i]) {
+        const line = w.HEAPU32[i++];
+        const file = files[w.HEAPU32[i++]].name;
+        trace.push({ file, line });
+      }
+      ++i;
+      lines.push(trace);
+    }
     if (code) {
-      const stack = trace(w.error_location());
-      const { file, line } = stack[0];
-      const column = w.error_column();
-      const p = w.error_message();
-      const detail = decoder.decode(memory.subarray(p, memory.indexOf(0, p)));
-      const error = new Error(`${file}:${line}:${column}: M${code}: ${detail}`);
-      throw Object.assign(error, { code, file, line, column, trace: stack });
+      const trace = lines[0];
+      const { file, line } = trace[0];
+      const column = w._error_column();
+      const error = new Error(`${file}:${line}:${column}: M${code}: ${result}`);
+      throw Object.assign(error, { code, file, line, column, trace });
     }
-    const wat = decoder.decode(memory.subarray(w.output_ptr(), w.output_ptr() + length));
-    const lines = Array.from({ length: w.line_count() }, (_, i) => trace(w.location(i)));
-    return { wat, lines };
+    return { wat: result, lines };
   };
 }

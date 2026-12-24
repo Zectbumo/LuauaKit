@@ -1,6 +1,6 @@
 # WAT macro processor
 
-`watpp` expands macros in ordered source files and writes ordinary WAT. The processor itself is [handwritten WAT](../../macro.wat). Native builds and the browser use the same module. WABT still assembles and validates the result.
+`watpp` expands macros in ordered source files and writes ordinary WAT. The [Luaua processor](../../macro.luau) runs in the same [embedding host](../../watpp.cpp) on the command line and in the browser. Only the processor is compiled as Luaua. WAT source files arrive as strings. WABT assembles and validates the expanded result.
 
 ## Run a complete example
 
@@ -13,7 +13,7 @@ wasm-interp examples/macros/sum.wasm --run-all-exports
 
 [guards.watm](guards.watm) defines two nested macros. [sum.watm](sum.watm) uses them to add 40, −7 and 2 while skipping negative inputs. Both macros name a block `@.skip`. Each call gets a distinct label, so the negative branch reaches the correct outer block. The module checks its own result, **42**, during instantiation.
 
-Inspect `examples/macros/sum.expanded.wat` and `examples/macros/sum.map`, or open the [source explorer](index.html) after serving the repository root. Select any instruction, move with the arrow keys or jump to a function. The explorer expands both input files and compares the WAT and line map with the native build byte for byte.
+Inspect `examples/macros/sum.expanded.wat` and `examples/macros/sum.map`. To use the [source explorer](index.html), activate Emscripten, run `make macros-web` and serve the repository root. Select any instruction, move with the arrow keys or jump to a function. The explorer expands both input files and compares the WAT and line map with the native build byte for byte.
 
 To run the same expansion directly, use the two CLI modes with the same input order.
 
@@ -59,6 +59,22 @@ For a processor error, `watpp` reports the source path, one-based line and byte 
 
 The build runs `watpp` independently for the WAT and the map. This lets parallel make rebuild either missing file. Always use the same inputs in the same order for both commands.
 
+## Luaua API
+
+Require the module from a script at the repository root. Create a fresh processor for each expansion. Both the file index and output array start at zero. Source line numbers start at one.
+
+```luau
+local createProcessor = require("./macro")
+local addSource, expand = createProcessor()
+addSource("%const ANSWER 42")
+addSource("(i32.const @ANSWER)")
+local wat, lines = expand()
+assert(wat == "(i32.const 42)\n")
+assert(lines[0].file == 1 and lines[0].line == 1)
+```
+
+Follow each location's `caller` link for nested expansions. Use `pcall` to catch a diagnostic table with `code`, `message`, `column` and `location`.
+
 ## Browser API
 
 From a browser module at the project root, load [macro.js](../../macro.js) once. Each call starts with an empty definition table.
@@ -77,7 +93,7 @@ const { wat, lines } = expand([
 
 ## Limits
 
-The processor uses nine fixed Wasm pages. These limits apply to one expansion, across all files.
+These limits apply to one expansion across all files, in both hosts.
 
 | Resource | Limit |
 | --- | ---: |
@@ -89,4 +105,4 @@ The processor uses nine fixed Wasm pages. These limits apply to one expansion, a
 | Active argument text | 32,768 bytes |
 | Expanded WAT | 262,144 bytes and 8,192 lines |
 
-Recursive calls, malformed directives, missing names and exceeded limits are errors. `make check` runs the nested-label example, compares the expanded sum and its map with fresh output, exercises invalid input and assembly failures, and checks that the plain WAT seed passes through unchanged.
+Recursive calls, malformed directives, missing names and exceeded limits are errors. `make check` runs the nested-label example, compares its [WAT](expected.wat) and [line map](expected.map) byte for byte with the original processor's outputs, exercises invalid input and assembly failures, and checks that plain WAT passes through unchanged.

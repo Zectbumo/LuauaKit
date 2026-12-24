@@ -1,6 +1,51 @@
 # Generating multiple record layouts
 
-Use one schema for all the records that a module needs. Each record starts at offset zero and has its own stride and alignment. You choose the buffers, base addresses and record counts.
+Start with a [Luaua module](#start-from-luaua) or a [storage schema](#try-it). Each record starts at offset zero and has its own stride and alignment. You choose the buffers, base addresses and record counts.
+
+## Start from Luaua
+
+Write a module that returns named factories. The simulation and the generator can require the same file. For example, [lights.luau](lights.luau) defines `Light` and `Pixel`.
+
+```luau
+--!strict
+return {
+  __order = {"Light", "Pixel"},
+  Light = record.define({
+    {"id", "u32"},
+    {"color", "vec3f"},
+    {"intensity", "f32"},
+  }),
+  Pixel = record.define({
+    {"id", "i32"},
+    {"uv", "vec2f"},
+  }),
+}
+```
+
+Luaua tables do not retain the insertion order of named properties. For a hand-written module with multiple records, list each record once in `__order`. The schema generator writes this list automatically. Fields always follow the order in `record.define`. Appending names to the command selects a subset while preserving declaration order.
+
+Use the CLI from [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at the repository root. Run `make from-luaua` to generate `lights.wat`, `lights.js` and `lights.wgsl` beside the sample. For individual outputs, use [emit-luaua.sh](../../emit-luaua.sh). It preserves LF line endings even when the Windows Luaua CLI translates `print` output to CRLF.
+
+```sh
+sh emit-luaua.sh wat examples/layouts/lights.luau > lights.wat
+sh emit-luaua.sh js examples/layouts/lights.luau > lights.js
+sh emit-luaua.sh wgsl examples/layouts/lights.luau > lights.wgsl
+```
+
+Paths are relative to [emit.luau](../../emit.luau). The CLI executes the module, so use trusted inputs that leave stdout clear. Set `LUAUA` to select the executable. WAT exports one page of memory and setters such as `set_light_color`. The built-in Entity retains `set_position`. An explicit schema declaring Entity gets `set_entity_position`.
+
+You can also call [layout.luau](../../layout.luau) directly. This script runs from a file in the repository root.
+
+```luau
+--!strict
+local generate = require("./layout")
+local records = require("./examples/layouts/lights")
+local lights = records.Light.create(100)
+lights[0].intensity = 1
+print(generate("wgsl", records, {"Light"}))
+```
+
+The generator uses [reflection](#record-reflection) for field offsets, widths, alignment and stride. It needs no allocated rows, intermediate schema, WABT or C compiler. Use the twelve [storage formats and naming rules](#schema-rules) below. Keep CPU-only fields such as `bool` and `u8` in separate records and select the GPU records for emission.
 
 ## Try it
 
@@ -33,8 +78,8 @@ wat2wasm lights.wat -o lights.wasm
 | `js` | One frozen, named export per record. Field values, `stride` and `align` are in bytes. |
 | `wgsl` | Structs in declaration order. Add your own storage bindings and shader code. |
 | `luaua` | A strict module returning a named `record.define` factory per struct. Save it with the `.luau` extension for Luaua's module loader. |
-| `wat` | One module with an exported one-page memory and setters such as `set_Light_color(base, r, g, b)` and `set_Pixel_id(base, id)`. |
-| `stores` | WAT module fields with internal functions such as `$store_Light_color` and globals such as `$Light_stride`. Supply memory in the enclosing module. See [check.wat](check.wat). |
+| `wat` | One module with an exported one-page memory and setters such as `set_light_color(base, r, g, b)` and `set_pixel_id(base, id)`. |
+| `stores` | WAT module fields with internal functions such as `$store_light_color` and globals such as `$light_stride`. Supply memory in the enclosing module. See [check.wat](check.wat). |
 | `state` | A macro fragment with byte constants such as `@Light_color` and `@Light_stride`, and one `wattoolkit.layout` custom section. Use [watpp and WABT annotations](../reload/README.md#declare-the-contract) to assemble it with your module fields. |
 
 Each setter takes an `i32` byte address followed by one scalar per lane. Use `f32` parameters for floating point and `i32` for both integer types. Unsigned values retain all 32 bits. Setters leave padding untouched. The caller is responsible for aligned bases and sufficient space.
@@ -87,7 +132,7 @@ for i, field in record.fields(Entity) do
 end
 ```
 
-Run `make check-luaua` with the feature branch's `luau` on `PATH`, or use `make check-luaua LUAUA=path/to/luau`. The [reflection example](reflect.luau) loads the generated factories for Entity and the four sample records. It reconstructs JavaScript offsets and WGSL structs in declaration order. The target shows a diff if either output disagrees with the WAT generator. This optional check needs no GPU.
+Run `make check-luaua` with the feature branch's `luau` on `PATH`, or use `make check-luaua LUAUA=path/to/luau`. The [cross-check](check-luaua.sh) compares WAT, JavaScript and WGSL for Entity and the four schema-generated records. It also starts from the two hand-written factories, feeds their WGSL to the WAT generator for comparison and validates the assembled Wasm. This optional check needs no GPU.
 
 ## Schema rules
 
@@ -102,11 +147,12 @@ Use one or more flat `struct Name { field: type, ... }` declarations. Commas sep
 
 The generator rounds each offset up to the field alignment and the final stride up to the largest alignment. A scalar can use the four bytes immediately after a three-lane vector. The schema covers storage buffers. Arrays as fields, nested records, matrices, attributes and full WGSL syntax are outside this subset.
 
-- Record names match `[A-Z][A-Za-z0-9]*`. The underscore separates record and field names in generated functions. Field names match `[A-Za-z][A-Za-z0-9_]*`.
+- Use PascalCase for record types and camelCase for Luaua functions. Record names match `[A-Z][A-Za-z0-9]*`. Field names match `[A-Za-z][A-Za-z0-9_]*`.
+- WAT functions and stride globals use snake_case. For example, `GPUBuffer.viewID` produces `set_gpu_buffer_view_id`. Luaua, JavaScript and WGSL retain the original names. WAT generation rejects collisions such as `viewID` and `view_id` in the same record.
 - Names are case sensitive. Record names must be unique in the schema, field names within their record. Avoid WGSL keywords, WGSL reserved words and the generator names `Object`, `align` and `stride`.
-- Limits are 8,192 input bytes, 16 records, 64 fields per record, 63 bytes per identifier and 45,056 output bytes per call. An expanded WAT module can hit the output limit before the input limit. Split large schemas into separate files.
+- The WAT schema generator limits each call to 8,192 input bytes, 16 records, 64 fields per record, 63 bytes per identifier and 45,056 output bytes. An expanded WAT module can hit the output limit before the input limit. Split large schemas into separate files.
 
-On failure the CLI exits with a nonzero status, leaves stdout empty and prints the first diagnostic to stderr. Line and byte column are one-based. For example, `struct Bad { id:u32, id:i32 }` produces `E11` for the second `id`.
+On failure `./emit` exits with a nonzero status, leaves stdout empty and prints the first diagnostic to stderr. Line and byte column are one-based. For example, `struct Bad { id:u32, id:i32 }` produces `E11` for the second `id`.
 
 ## Browser and Wasm API
 

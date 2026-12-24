@@ -2,6 +2,10 @@
  * Parsing, layout, diagnostics and output generation all run in WAT. */
 #include <stdio.h>
 #include <string.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "host.h"
 #include "buffers.h"
 
@@ -16,6 +20,10 @@ static int generate(w2c_layout *module, u32 mode, const char *path) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+  /* Preserve the generator's LF bytes when stdout is redirected. */
+  if (_setmode(_fileno(stdout), _O_BINARY) == -1) return 1;
+#endif
   const char *modes[] = { "wat", "js", "wgsl", "stores", "state", "luaua" };
   const unsigned count = sizeof modes / sizeof modes[0];
   unsigned mode = 0;
