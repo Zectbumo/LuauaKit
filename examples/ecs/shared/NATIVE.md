@@ -19,7 +19,7 @@ For local VM development, append `-DECS_LUAUA_LOCAL_SOURCE=path/to/Luaua` to the
 
 ## Native storage
 
-`make ecs` generates `entity.luau` from the same built-in Entity declaration as `entity.js` and `entity.wgsl`. The [browser host](logic.js) loads that [packed record module](../../layouts/README.md#luaua-packed-records) as `layouts` for native worlds. The separate `entity.luaua` class prelude belongs to the class comparison. The [script](logic.luaua) owns the CPU-only flags.
+[entity.luau](../../../entity.luau) defines the packed payload. `make ecs` reflects it to generate `entity.js`, `entity.wgsl` and the WAT stores. The [browser host](logic.js) loads the same source module as `layouts` for native worlds. The separate `entity.luaua` class prelude belongs to the class comparison. The [script](logic.luaua) owns the CPU-only flags.
 
 ```luau
 local Flags = record.define({{"live", "bool"}, {"mask", "u8"}})

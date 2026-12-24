@@ -15,7 +15,7 @@
     (i32.sub (global.get $records) (global.get $input)))
 
   (data (i32.const 32)
-    "struct Entity { position: vec3f, health: f32, velocity: vec3f, id: u32 }\00")
+    @ENTITY_SCHEMA)
   (data (i32.const 128) "struct Pad { id: u32, position: vec3f }\00")
   (data (i32.const 192)
     "export const Pad = Object.freeze({\0a  id: 0,\0a  position: 16,\0a"

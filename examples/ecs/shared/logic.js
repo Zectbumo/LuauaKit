@@ -72,8 +72,8 @@ async function worlds() {
   const shared = await WebAssembly.compileStreaming(get('world.wasm'));
   const packer = await WebAssembly.compileStreaming(get('table-pack.wasm'));
   const classCode = await (await get('entity.luaua')).text();
-  // The embedded VM has no filesystem require. Evaluate the generated
-  // module once per native world, before constructing its zero-based arrays.
+  // The embedded VM has no filesystem require. Load the same Entity
+  // definition the build reflects, once per native world.
   const recordCode = native
     ? 'local layouts = (function()\n' + await (await get('../../../entity.luau')).text() + 'end)()\n'
     : '';

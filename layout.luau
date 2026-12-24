@@ -44,10 +44,10 @@ local function snakeCase(name: string): string
   return string.lower(name)
 end
 
-local function emitSetter(out: {string}, name: string, scalar: string, offset: number, size: number)
+local function emitSetter(out: {string}, symbol: string, scalar: string, offset: number, size: number)
   local lanes = size / 4
   local params = string.rep(" " .. scalar, lanes)
-  table.insert(out, `  (func (export "set_{name}") (param i32{params})`)
+  table.insert(out, `  (func {symbol} (param i32{params})`)
   for lane = 0, lanes do
     table.insert(out, `    ({scalar}.store offset={offset + 4 * lane} (local.get 0) (local.get {lane + 1}))`)
   end
@@ -93,7 +93,7 @@ local function declarationOrder(records: Records, order: {string}?, selection: {
 end
 
 local function generate(mode: string, module: {}, selection: {string}?): string
-  assert(mode == "wat" or mode == "js" or mode == "wgsl", "expected wat, js or wgsl")
+  assert(mode == "wat" or mode == "stores" or mode == "js" or mode == "wgsl", "expected wat, stores, js or wgsl")
   -- A required module has named properties, each with a distinct row type.
   -- Reflection checks each factory when we visit it by name.
   local records = module :: Records
@@ -104,12 +104,13 @@ local function generate(mode: string, module: {}, selection: {string}?): string
     table.insert(out, "(module")
     table.insert(out, '  (memory (export "memory") 1)')
   end
-  local setters: {[string]: boolean} = {}
+  local symbols: {[string]: boolean} = {}
   for _, name in names do
     checkName(name, "^[A-Z][A-Za-z0-9]*$")
     local factory = records[name]
-    -- Only the built-in Entity omits the record prefix.
-    local prefix = if not order and name == "Entity" then "" else snakeCase(name) .. "_"
+    -- Keep the standalone Entity ABI shared by the original demo and the ECS.
+    local stem = snakeCase(name)
+    local prefix = if not order and name == "Entity" then "" else stem .. "_"
     if mode == "js" then
       table.insert(out, "export const " .. name .. " = Object.freeze({")
     elseif mode == "wgsl" then
@@ -121,11 +122,12 @@ local function generate(mode: string, module: {}, selection: {string}?): string
       local vector = string.match(format, "^vec[234][fiu]$")
       assert(vector or string.match(format, "^[fiu]32$"),
         `{name}.{field.name}: unsupported storage format {format}`)
-      if mode == "wat" then
+      if mode == "wat" or mode == "stores" then
         local scalar = if format == "f32" or string.sub(format, -1) == "f" then "f32" else "i32"
-        local symbol = prefix .. snakeCase(field.name)
-        assert(not setters[symbol], "duplicate WAT symbol: set_" .. symbol)
-        setters[symbol] = true
+        local suffix = prefix .. snakeCase(field.name)
+        local symbol = if mode == "stores" then "$store_" .. suffix else `(export "set_{suffix}")`
+        assert(not symbols[symbol], "duplicate WAT symbol: " .. symbol)
+        symbols[symbol] = true
         emitSetter(out, symbol, scalar, field.offset, field.size)
       elseif mode == "js" then
         table.insert(out, `  {field.name}: {field.offset},`)
@@ -133,7 +135,12 @@ local function generate(mode: string, module: {}, selection: {string}?): string
         table.insert(out, `  {field.name}: {format},`)
       end
     end
-    if mode == "js" then
+    if mode == "stores" then
+      local stride = "$" .. stem .. "_stride"
+      assert(not symbols[stride], "duplicate WAT symbol: " .. stride)
+      symbols[stride] = true
+      table.insert(out, `  (global {stride} i32 (i32.const {record.sizeof(factory)}))`)
+    elseif mode == "js" then
       table.insert(out, `  stride: {record.sizeof(factory)},`)
       table.insert(out, `  align: {record.alignof(factory)}`)
       table.insert(out, "});")

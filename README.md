@@ -3,7 +3,7 @@
 WAT Toolkit helps you write WebAssembly Text Format (WAT), share record layouts across languages and reload running modules. The WAT schema generator and Luaua macro processor run from the command line or a browser. Luaua projects can use packed record definitions as their source of truth.
 
 - The [layout generator](examples/layouts/README.md) turns WebGPU storage declarations into WAT setters, JavaScript byte offsets, WGSL structs, [Luaua packed records](examples/layouts/README.md#luaua-packed-records) and reusable WAT stores.
-- The [Luaua generator](examples/layouts/README.md#start-from-luaua) reads your `record.define` factories directly and emits WAT, JavaScript and WGSL.
+- The [Luaua generator](examples/layouts/README.md#start-from-luaua) reads your `record.define` factories directly and emits standalone WAT setters, internal stores, JavaScript and WGSL.
 - The [macro processor](examples/macros/README.md) expands parameterized templates, assigns local labels and traces generated lines to their source files and call sites.
 - The [hot reload helper](examples/reload/README.md) checks a replacement's layout and ABI, then lets the host switch instances between calls while keeping the same linear memory. It uses standard JavaScript and WebAssembly APIs.
 
@@ -11,16 +11,16 @@ WAT Toolkit helps you write WebAssembly Text Format (WAT), share record layouts 
 
 Use WABT 1.0.41 with its headers and static runtime, C and C++17 compilers, CMake 3.28 or later, make and standard shell utilities. On OpenBSD with the compiler set, install WABT and CMake with `doas pkg_add wabt cmake`.
 
-The first build of `watpp` downloads the [pinned Luaua source](cmake/Luaua.cmake), verifies the archive and links its compiler and VM into the executable. It needs no installed Luaua CLI. Set `CMAKE_BUILD_PARALLEL_LEVEL` to control parallelism for that build. CMake caches dependencies under `build/watpp` and `build/watpp-web` across `make clean`.
+The first native build downloads the [pinned Luaua source](cmake/Luaua.cmake) and verifies the archive. The macro processor and the record generator share its compiler and VM. Make builds the CLI at `build/watpp/luau` when needed. Set `CMAKE_BUILD_PARALLEL_LEVEL` to control parallelism. CMake caches dependencies under `build/watpp` and `build/watpp-web` across `make clean`.
 
 ```sh
 make
 make check
 ```
 
-`make` builds both command-line tools, the original Entity layout, the multi-record sample, the macro sum and the hot reload demo. Use `make layouts`, `make macros` or `make reload` to build one sample and its prerequisites. Use `make luaua` to generate just the two packed record modules, `entity.luau` and `examples/layouts/records.luau`. Generation requires no Luaua installation.
+`make` builds both command-line tools, the original Entity layout, the multi-record sample, the macro sum and the hot reload demo. Use `make layouts`, `make macros` or `make reload` to build one sample and its prerequisites. Use `make luaua` to generate `examples/layouts/records.luau` from the sample schema.
 
-To start with [hand-written Luaua records](examples/layouts/lights.luau), run `make from-luaua`. This only requires Luaua's packed-records CLI and standard shell tools. Use `sh emit-luaua.sh wat examples/layouts/lights.luau` for a single output. Run `make check-luaua` with WABT installed to compare both generators byte for byte, including LF line endings and declaration order. Set `LUAUA` on the make command line to select the executable.
+Edit [entity.luau](entity.luau) to change the shared Entity record. Run `make from-luaua` to generate its standalone outputs and the [lights sample](examples/layouts/lights.luau). If you already have the packed-records CLI, `make from-luaua LUAUA=path/to/luau` skips the native tool build. Run `make check-luaua` to compare both generators byte for byte, including LF line endings and declaration order.
 
 `make check` validates the Wasm modules, compares generated files with independent fixtures, runs the storage and macro examples with `wasm-interp` and checks diagnostics and source maps. It includes `make check-reload`, which uses WABT's `wast2json` and `spectest-interp` to run three instances on one memory. Browser checks run separately. Use `make clean` to remove make-generated files, including the optional ECS modules. The separate Emscripten build has its own build directory.
 
@@ -30,7 +30,7 @@ For a custom installation, put WABT’s binaries on `PATH`. To override the dete
 
 ```sh
 ./emit js examples/layouts/records.schema
-./emit luaua
+sh emit-luaua.sh stores entity.luau
 ./emit luaua examples/layouts/records.schema
 ./emit state examples/reload/state.schema
 printf 'struct Light { id: u32, color: vec3f }\nstruct Pixel { id: i32, uv: vec2f }\n' | ./emit wgsl -
@@ -58,7 +58,7 @@ make ecs
 make check-ecs
 ```
 
-`make ecs` builds the simulation, its expanded WAT, its line map and the shared Entity files needed by the browser. `make check-ecs` builds the example as needed, validates both ECS modules, runs the acceptance scenario and compares the generated stores, kernel and map with fresh output.
+`make ecs` reflects [entity.luau](entity.luau) to generate `entity.js`, `entity.wgsl` and `examples/ecs/stores.wat`, then builds the simulation, its expanded WAT and its line map. The ECS build runs independently of the WAT schema generator. `make check-ecs` validates the modules, runs the acceptance scenario and compares the generated stores, kernel and map with fresh output.
 
 After `make ecs`, open the [simulation](examples/ecs/index.html) for CPU benchmarks and WebGPU checks, or the [ECS source trace](examples/macros/index.html?ecs) to inspect the kernel expansion. The [memory map and host interface](examples/ecs/README.md#memory-and-ownership) describe the example's storage and calls.
 
@@ -79,7 +79,8 @@ Copy the files for the pages you want to serve into a fresh directory, preservin
 
 ## Where to edit
 
-- `layout.wat` parses schemas, calculates storage layouts and generates all six formats within one 64 KiB page. The built-in Entity declaration keeps a 32-byte stride and 16-byte alignment. `expected.js` and `expected.wgsl` are hand-maintained fixtures.
+- [entity.luau](entity.luau) defines the 32-byte, 16-byte-aligned Entity. [layout.luau](layout.luau) reflects packed records. `expected.js` and `expected.wgsl` are independent fixtures.
+- [layout.watm](layout.watm) contains the WAT schema generator. Make embeds the reflected Entity WGSL in `layout.wat` to preserve the default `./emit` and browser APIs.
 - `macro.luau` handles tokenization, expansion, label allocation and source tracking. `watpp.cpp` embeds the script for native and browser builds. `assemble.sh` annotates WABT errors with source locations.
 - `reload.js` compiles and checks each candidate. The host controls initialization, memory placement and when to switch. See [the integration guide](examples/reload/README.md#receive-rebuild-notifications).
 - `cli.c` and `host.c` adapt the WAT layout generator for native use. `layout.js` and `macro.js` provide the browser APIs.

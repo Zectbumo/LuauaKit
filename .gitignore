@@ -24,10 +24,10 @@ id_ed25519
 /generator.c
 /generator.h
 /emit
+/layout.wat
 /entity.wat
 /entity.js
 /entity.wgsl
-/entity.luau
 /watpp
 /build/watpp*/
 /macro-runtime.js
@@ -49,5 +49,6 @@ id_ed25519
 /examples/layouts/lights.wat
 /examples/layouts/lights.js
 /examples/layouts/lights.wgsl
+/examples/layouts/lights.stores
 *.tmp
 /examples/ecs/shared/build/

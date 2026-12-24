@@ -24,10 +24,11 @@ return {
 
 Luaua tables do not retain the insertion order of named properties. For a hand-written module with multiple records, list each record once in `__order`. The schema generator writes this list automatically. Fields always follow the order in `record.define`. Appending names to the command selects a subset while preserving declaration order.
 
-Use the CLI from [Luaua feature/packed-records](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) at the repository root. Run `make from-luaua` to generate `lights.wat`, `lights.js` and `lights.wgsl` beside the sample. For individual outputs, use [emit-luaua.sh](../../emit-luaua.sh). It preserves LF line endings even when the Windows Luaua CLI translates `print` output to CRLF.
+Run `make from-luaua` at the repository root. It builds the pinned [Luaua CLI](https://github.com/Zectbumo/Luaua/tree/feature/packed-records) and generates standalone Entity outputs plus `lights.wat`, `lights.stores`, `lights.js` and `lights.wgsl` beside the sample. For individual outputs, use [emit-luaua.sh](../../emit-luaua.sh). It preserves LF line endings even when the Windows Luaua CLI translates `print` output to CRLF.
 
 ```sh
 sh emit-luaua.sh wat examples/layouts/lights.luau > lights.wat
+sh emit-luaua.sh stores examples/layouts/lights.luau > lights.stores
 sh emit-luaua.sh js examples/layouts/lights.luau > lights.js
 sh emit-luaua.sh wgsl examples/layouts/lights.luau > lights.wgsl
 ```
@@ -88,7 +89,7 @@ Omit the path to generate the original `Entity` outputs. This keeps existing cal
 
 ## Luaua packed records
 
-Run `make luaua` in the repository root. To use the built-in Entity layout, save this as `move.luau` next to the generated `entity.luau`.
+[entity.luau](../../entity.luau) is the source module shared by the standalone demo and the ECS. To use it directly, save this as `move.luau` at the repository root.
 
 ```luau
 --!strict
@@ -132,7 +133,7 @@ for i, field in record.fields(Entity) do
 end
 ```
 
-Run `make check-luaua` with the feature branch's `luau` on `PATH`, or use `make check-luaua LUAUA=path/to/luau`. The [cross-check](check-luaua.sh) compares WAT, JavaScript and WGSL for Entity and the four schema-generated records. It also starts from the two hand-written factories, feeds their WGSL to the WAT generator for comparison and validates the assembled Wasm. This optional check needs no GPU.
+Run `make check-luaua`, or use `make check-luaua LUAUA=path/to/luau` to select another packed-records CLI. The [cross-check](check-luaua.sh) compares standalone WAT, internal stores, JavaScript and WGSL for Entity and the four schema-generated records. It also feeds the two hand-written light and pixel factories' WGSL to the WAT generator for comparison and validates the assembled Wasm. This optional check needs no GPU.
 
 ## Schema rules
 

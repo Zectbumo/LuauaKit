@@ -2,9 +2,17 @@ cmake_minimum_required(VERSION 3.28)
 project(watpp LANGUAGES C CXX)
 
 set(LUAU_BUILD_TESTS OFF CACHE BOOL "")
-set(LUAU_BUILD_CLI OFF CACHE BOOL "")
+if(EMSCRIPTEN)
+  set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+else()
+  set(LUAU_BUILD_CLI ON CACHE BOOL "" FORCE)
+endif()
 include(../Luaua.cmake)
 add_luaua(feature/packed-records "")
+if(NOT EMSCRIPTEN)
+  # Use the same pinned compiler and VM for record reflection and watpp.
+  set_target_properties(Luau.Repl.CLI PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+endif()
 
 # Only trusted processor code goes to the compiler. WAT inputs are data.
 set(root "${CMAKE_CURRENT_SOURCE_DIR}/../..")
